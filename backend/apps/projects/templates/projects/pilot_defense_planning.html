@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposer un planning | {{ platform_name }}</title><link rel="stylesheet" href="{% static 'projects/pilot.css' %}"></head><body class="pilot-shell">
+{% include "projects/_messages.html" %}{% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-defense-planning" %}<main class="pilot-main"><header class="topbar"><div><p class="eyebrow">PLANNING DES SOUTENANCES</p><h1>Proposer un planning</h1><p class="muted">Générez des créneaux brouillons pour les groupes qui n’ont pas encore de soutenance.</p></div><a class="button secondary" href="/pilot/">← Retour au pilotage</a>{% include "projects/_user_menu.html" %}</header><form method="post" class="settings-form panel">{% csrf_token %}<div class="form-errors">{% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}</div><div class="settings-grid">{% for field in form %}{% if field.name != "rooms_list" %}<label class="field{% if field.name == "starts_at" or field.name == "ends_at" %} planning-period-field{% endif %}"><span>{{ field.label }}</span>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endif %}{% endfor %}</div><div class="planning-period-tools"><div id="campaign-period-help" class="formula-help"><strong>Période de la campagne</strong><p>Sélectionnez une campagne pour reprendre automatiquement sa période de soutenances. Vous pouvez ensuite modifier cette proposition pour construire le planning.</p></div><button id="reset-campaign-period" class="button secondary" type="button">↺ Reprendre la période de la campagne</button></div><div class="formula-help"><strong>Fonctionnement</strong><p>Les créneaux sont créés en brouillon, uniquement pour les groupes sans soutenance. Le pilote peut ensuite les vérifier, les modifier et verrouiller le planning.</p></div><div class="form-actions"><a class="button secondary" href="/pilot/">Annuler</a><button class="button primary" type="submit">Proposer les créneaux</button></div></form>{{ defense_periods|json_script:"defense-periods" }}<script>
+const periods = JSON.parse(document.getElementById('defense-periods').textContent);
+const campaignField = document.getElementById('id_campaign');
+const startsField = document.getElementById('id_starts_at');
+const endsField = document.getElementById('id_ends_at');
+const periodHelp = document.getElementById('campaign-period-help');
+const resetPeriod = document.getElementById('reset-campaign-period');
+function applyCampaignPeriod(force) {
+  const period = periods[campaignField.value];
+  if (!period) {
+    periodHelp.querySelector('p').textContent = 'Aucune période de soutenances n’est définie pour cette campagne.';
+    if (force) { startsField.value = ''; endsField.value = ''; }
+    return;
+  }
+  periodHelp.querySelector('p').textContent = period.start && period.end
+    ? `Période définie : du ${period.start.replace('T', ' à ')} au ${period.end.replace('T', ' à ')}. Vous pouvez proposer une modification ci-dessus.`
+    : 'La campagne ne possède pas encore une période complète de soutenances.';
+  if (force || (!startsField.value && !endsField.value)) {
+    startsField.value = period.start;
+    endsField.value = period.end;
+  }
+}
+campaignField.addEventListener('change', () => applyCampaignPeriod(true));
+resetPeriod.addEventListener('click', () => applyCampaignPeriod(true));
+if (campaignField.value) applyCampaignPeriod(false);
+</script></main></body></html>

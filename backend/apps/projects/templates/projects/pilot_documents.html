@@ -1,0 +1,59 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents pédagogiques | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+  <script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-documents" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div><p class="eyebrow">RESSOURCES PÉDAGOGIQUES</p><h1>Documents pédagogiques</h1><p class="muted">Mettez à disposition les guides, modèles et fiches utiles aux étudiants, tuteurs et membres du jury.</p></div>
+      {% include "projects/_user_menu.html" %}
+    </header>
+
+    <section class="panel document-upload-panel">
+      <div class="panel-heading"><div><p class="eyebrow">AJOUTER UN DOCUMENT</p><h2>Déposer une ressource</h2></div></div>
+      <p class="muted">Associez le document à une ou plusieurs campagnes. Laissez les campagnes vides pour le rendre disponible dans toutes les campagnes.</p>
+      <form method="post" enctype="multipart/form-data" class="document-upload-form">
+        {% csrf_token %}<input type="hidden" name="action" value="upload">
+        {% if document_form.non_field_errors %}<div class="form-errors">{{ document_form.non_field_errors }}</div>{% endif %}
+        <div class="settings-grid">
+          {% for field in document_form %}
+            {% if field.name != "campaigns" %}<label class="field"><span>{{ field.label }}</span>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endif %}
+          {% endfor %}
+        </div>
+        <div class="document-campaign-picker"><span class="field-label">Campagnes concernées</span><small>Laissez vide pour une ressource commune à toutes les campagnes.</small><div class="document-campaign-options">{{ document_form.campaigns }}{% for error in document_form.campaigns.errors %}<em>{{ error }}</em>{% endfor %}</div></div>
+        <div class="form-actions"><button class="button primary" type="submit">↑ Ajouter le document</button></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">BIBLIOTHÈQUE</p><h2>Documents disponibles</h2></div><div class="panel-heading-actions"><span class="definition-count">{{ documents|length }}</span><a class="button small secondary" href="{% url 'pilot-document-read-confirmations' %}">Suivi des lectures</a></div></div>
+      {% if documents %}
+      <div class="document-library-list">
+        {% for document in documents %}
+        <article class="document-library-card{% if not document.active %} is-inactive{% endif %}">
+          <div class="document-library-icon">▤</div>
+          <div class="document-library-content">
+            <div class="document-library-heading"><div><h3>{{ document.title }}</h3><small>{{ document.get_kind_display }} · {{ document.get_language_display }} · Version {{ document.version }}</small></div><span class="status {% if document.active %}active{% else %}neutral{% endif %}">{% if document.active %}Disponible{% else %}Désactivé{% endif %}</span></div>
+            {% if document.description %}<p>{{ document.description|linebreaksbr }}</p>{% endif %}
+            <small class="document-library-meta">{% if document.campaigns.all %}Campagnes ciblées : {% for campaign in document.campaigns.all %}{{ campaign.name }}{% if not forloop.last %}, {% endif %}{% empty %}Toutes les campagnes{% endfor %}{% else %}Toutes les campagnes{% endif %} · Déposé le {{ document.uploaded_at|date:"d/m/Y à H:i" }}</small>
+            <div class="document-library-actions">
+              <a class="button small secondary" href="{{ document.file.url }}" target="_blank" rel="noopener">↧ Télécharger</a>
+              <form method="post" onsubmit="return confirm('{% if document.active %}Désactiver{% else %}Réactiver{% endif %} ce document ?');">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="document_id" value="{{ document.id }}"><button class="button small {% if document.active %}danger{% else %}primary{% endif %}" type="submit">{% if document.active %}Désactiver{% else %}Réactiver{% endif %}</button></form>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty-state">Aucun document pédagogique n’a encore été déposé.</p>{% endif %}
+    </section>
+  </main>
+</body>
+</html>

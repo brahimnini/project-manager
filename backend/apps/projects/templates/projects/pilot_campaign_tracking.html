@@ -1,0 +1,94 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi pédagogique | {{ campaign }} | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+{% include "projects/_sidebar.html" with sidebar_role="campaign" sidebar_active="pilot-campaign-tracking" %}
+<main class="pilot-main">
+  <header class="topbar">
+    <div><p class="eyebrow">{{ campaign.programme|upper }} · {{ campaign.academic_year }}</p><h1>Suivi pédagogique</h1><p class="muted">{{ campaign.name }} · {{ campaign.promotion }}</p></div>
+    <div class="top-actions"><a class="button secondary" href="{% url 'pilot-campaign-detail' campaign.id %}">← Paramétrage</a><a class="button secondary" href="{% url 'pilot-campaigns' %}">▦ Campagnes</a></div>
+    {% include "projects/_user_menu.html" %}
+  </header>
+
+  <section class="panel tracking-intro">
+    <p class="eyebrow">RÉFÉRENTIEL DE LA CAMPAGNE</p>
+    <h2>Réunions et livrables</h2>
+    <p>Définissez ici les étapes attendues par les étudiants et les tuteurs. Ces références alimentent les formulaires de suivi et les notifications liées aux échéances.</p>
+    {% if campaign.is_archived %}<div class="readonly-note">Cette campagne est archivée : les définitions sont consultables mais non modifiables.</div>{% endif %}
+  </section>
+
+  <section class="definition-layout">
+    <article class="panel definition-panel">
+      <div class="panel-heading"><div><p class="eyebrow">RÉUNIONS</p><h2>Définitions des réunions</h2></div><span class="definition-count">{{ meeting_definitions|length }}</span></div>
+      <p class="muted">Chaque réunion possède un numéro, un objectif et une échéance de préparation.</p>
+      {% if not campaign.is_archived %}
+      <form method="post" class="definition-form new-definition-form">
+        {% csrf_token %}<input type="hidden" name="action" value="create_meeting">
+        {% for field in meeting_form %}<label class="field"><span>{{ field.label }}</span>{{ field }}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endfor %}
+        <button class="button primary" type="submit">＋ Ajouter la réunion</button>
+      </form>
+      {% endif %}
+      <div class="definition-list">
+        {% for definition in meeting_definitions %}
+        <div class="definition-card">
+          <div class="definition-card-heading"><strong>R{{ definition.sequence }} · {{ definition.title }}</strong>{% if definition.due_at %}<span class="status active">Échéance {{ definition.due_at|date:"d/m/Y à H:i" }}</span>{% else %}<span class="status neutral">Sans échéance</span>{% endif %}</div>
+          {% if not campaign.is_archived %}
+          <form method="post" class="definition-form compact-definition-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_meeting"><input type="hidden" name="definition_id" value="{{ definition.id }}">
+            <label class="field"><span>Numéro</span><input type="number" name="sequence" min="1" value="{{ definition.sequence }}" required></label>
+            <label class="field"><span>Intitulé</span><input type="text" name="title" maxlength="150" value="{{ definition.title }}" required></label>
+            <label class="field full-field"><span>Objectif</span><textarea name="objective" rows="2">{{ definition.objective }}</textarea></label>
+            <label class="field"><span>Échéance</span><input type="datetime-local" name="due_at" value="{% if definition.due_at %}{{ definition.due_at|date:'Y-m-d\TH:i' }}{% endif %}"></label>
+            <div class="definition-actions"><button class="button small primary" type="submit">✓ Enregistrer</button></div>
+          </form>
+          <form method="post" class="definition-delete-form" onsubmit="return confirm('Supprimer cette définition de réunion ?');">{% csrf_token %}<input type="hidden" name="action" value="delete_meeting"><input type="hidden" name="definition_id" value="{{ definition.id }}"><button class="button small danger" type="submit">Supprimer</button></form>
+          {% else %}<p class="definition-description">{{ definition.objective|default:'Aucun objectif précisé.' }}</p>{% endif %}
+        </div>
+        {% empty %}<p class="empty-state">Aucune réunion n’est encore définie pour cette campagne.</p>{% endfor %}
+      </div>
+    </article>
+
+    <article class="panel definition-panel">
+      <div class="panel-heading"><div><p class="eyebrow">DOCUMENTS</p><h2>Définitions des livrables</h2></div><span class="definition-count">{{ deliverables|length }}</span></div>
+      <p class="muted">Précisez les documents attendus, leur échéance, leur caractère obligatoire et le format souhaité.</p>
+      {% if not campaign.is_archived %}
+      <form method="post" class="definition-form new-definition-form">
+        {% csrf_token %}<input type="hidden" name="action" value="create_deliverable">
+        {% for field in deliverable_form %}<label class="field {% if field.name == 'description' %}full-field{% endif %}"><span>{{ field.label }}</span>{{ field }}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endfor %}
+        <button class="button primary" type="submit">＋ Ajouter le livrable</button>
+      </form>
+      {% endif %}
+      <div class="definition-list">
+        {% for definition in deliverables %}
+        <div class="definition-card">
+          <div class="definition-card-heading"><strong>{{ definition.title }}</strong>{% if definition.required %}<span class="status active">Obligatoire</span>{% else %}<span class="status neutral">Facultatif</span>{% endif %}</div>
+          <small class="definition-meta">{% if definition.due_at %}Échéance : {{ definition.due_at|date:"d/m/Y à H:i" }}{% else %}Sans échéance{% endif %}{% if definition.meeting_definition %} · {{ definition.meeting_definition.title }}{% endif %}</small>
+          {% if not campaign.is_archived %}
+          <form method="post" class="definition-form compact-definition-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_deliverable"><input type="hidden" name="definition_id" value="{{ definition.id }}">
+            <label class="field"><span>Intitulé</span><input type="text" name="title" maxlength="150" value="{{ definition.title }}" required></label>
+            <label class="field"><span>Échéance</span><input type="datetime-local" name="due_at" value="{% if definition.due_at %}{{ definition.due_at|date:'Y-m-d\TH:i' }}{% endif %}"></label>
+            <label class="field full-field"><span>Consignes</span><textarea name="description" rows="2">{{ definition.description }}</textarea></label>
+            <label class="field"><span>Format attendu</span><input type="text" name="format_hint" value="{{ definition.format_hint }}"></label>
+            <label class="field"><span>Taille maximale (Mo)</span><input type="number" name="max_size_mb" min="1" value="{{ definition.max_size_mb|default_if_none:'' }}"></label>
+            <label class="checkbox-field"><input type="checkbox" name="required"{% if definition.required %} checked{% endif %}><span>Livrable obligatoire</span></label>
+            <label class="field"><span>Réunion associée</span><select name="meeting_definition"><option value="">Aucune</option>{% for meeting in meeting_definitions %}<option value="{{ meeting.id }}"{% if definition.meeting_definition_id == meeting.id %} selected{% endif %}>R{{ meeting.sequence }} · {{ meeting.title }}</option>{% endfor %}</select></label>
+            <div class="definition-actions"><button class="button small primary" type="submit">✓ Enregistrer</button></div>
+          </form>
+          <form method="post" class="definition-delete-form" onsubmit="return confirm('Supprimer cette définition de livrable ?');">{% csrf_token %}<input type="hidden" name="action" value="delete_deliverable"><input type="hidden" name="definition_id" value="{{ definition.id }}"><button class="button small danger" type="submit">Supprimer</button></form>
+          {% else %}<p class="definition-description">{{ definition.description|default:'Aucune consigne précisée.' }}</p>{% endif %}
+        </div>
+        {% empty %}<p class="empty-state">Aucun livrable n’est encore défini pour cette campagne.</p>{% endfor %}
+      </div>
+    </article>
+  </section>
+</main>
+</body>
+</html>

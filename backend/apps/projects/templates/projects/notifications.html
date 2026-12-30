@@ -1,0 +1,60 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifications | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+  <script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell notification-page">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="personal" sidebar_active="notifications" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">CENTRE D’INFORMATION</p>
+        <h1>Notifications</h1>
+        <p class="muted">Retrouvez les décisions et informations importantes liées à vos campagnes.</p>
+      </div>
+      {% include "projects/_user_menu.html" %}
+    </header>
+
+    <section class="notification-summary">
+      <div><strong><span data-notification-unread-count>{{ unread_count }}</span> notification{{ unread_count|pluralize }} non lue{{ unread_count|pluralize }}</strong><small>Les nouvelles notifications apparaissent automatiquement dans le menu.</small></div>
+      <div class="notification-summary-actions">
+        {% if unread_count %}<form method="post" data-notification-read>{% csrf_token %}<input type="hidden" name="mark_all" value="1"><button class="button secondary" type="submit">✓ Tout marquer comme lu</button></form>{% endif %}{% if notifications %}<form method="post" onsubmit="return confirm('Supprimer définitivement toutes vos notifications ?');">{% csrf_token %}<input type="hidden" name="action" value="clear_all"><button class="button danger" type="submit">⌫ Vider les notifications</button></form>{% endif %}
+      </div>
+    </section>
+    <nav class="notification-filters" aria-label="Filtrer les notifications">
+      <a class="{% if notification_filter == 'all' %}active{% endif %}" href="?status=all">Toutes <span>{{ total_count }}</span></a>
+      <a class="{% if notification_filter == 'unread' %}active{% endif %}" href="?status=unread">Non lues <span>{{ unread_count }}</span></a>
+      <a class="{% if notification_filter == 'read' %}active{% endif %}" href="?status=read">Lues <span>{{ read_count }}</span></a>
+    </nav>
+
+    <section class="notification-list" aria-live="polite">
+      {% if notifications %}
+        {% for notification in notifications %}
+        <article class="notification-card{% if notification.is_read %} is-read{% else %} is-unread{% endif %}" data-notification-card>
+          <div class="notification-card-icon {% if notification.is_read %}read{% else %}unread{% endif %}">♢</div>
+          <div class="notification-card-content">
+            <div class="notification-card-heading">
+              <div><h2>{{ notification.title }}</h2><small>{{ notification.created_at|date:"d/m/Y à H:i" }}{% if notification.campaign %} · {{ notification.campaign.name }}{% endif %}</small></div>
+              <span class="notification-priority priority-{{ notification.priority|lower }}">{{ notification.get_priority_display }}</span>
+            </div>
+            <p>{{ notification.message }}</p>
+            <div class="notification-card-actions">
+              {% if notification.has_actionable_link %}<a class="button small primary" href="{{ notification.link }}">Ouvrir</a>{% endif %}
+              {% if not notification.is_read %}<form method="post" data-notification-read>{% csrf_token %}<input type="hidden" name="notification_id" value="{{ notification.pk }}"><button class="button small secondary" type="submit">Marquer comme lue</button></form>{% else %}<span class="notification-read-label">✓ Lue le {{ notification.read_at|date:"d/m/Y à H:i" }}</span>{% endif %}<form method="post" onsubmit="return confirm('Supprimer cette notification ?');">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="notification_id" value="{{ notification.pk }}"><button class="button small danger" type="submit" title="Supprimer cette notification">Supprimer</button></form>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}
+        <article class="panel empty-notifications"><div class="notification-card-icon read">✓</div><div><h2>Aucune notification</h2><p>Vous êtes à jour. Les nouvelles informations apparaîtront ici automatiquement.</p></div></article>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

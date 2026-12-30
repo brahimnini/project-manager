@@ -1,0 +1,27 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Django runtime data
+*.sqlite3
+staticfiles/
+media/
+backups/
+*.log
+
+# Local/user data
+*.csv
+.codex/
+.agents/
+.aws/
+.DS_Store

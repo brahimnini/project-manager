@@ -1,0 +1,75 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi des lectures | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+  <script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-document-read-confirmations" %}
+
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">DOCUMENTS PÉDAGOGIQUES</p>
+        <h1>Suivi des lectures</h1>
+        <p class="muted">Consultez les utilisateurs qui ont téléchargé les documents mis à disposition.</p>
+      </div>
+      {% include "projects/_user_menu.html" %}
+    </header>
+
+    <section class="metrics-grid" aria-label="Indicateurs de lecture">
+      <article class="metric-card"><div class="metric-icon blue">▤</div><div><span>Documents suivis</span><strong>{{ document_count }}</strong><small>Dans votre périmètre</small></div></article>
+      <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Confirmations</span><strong>{{ confirmation_count }}</strong><small>Téléchargements enregistrés</small></div></article>
+      <article class="metric-card"><div class="metric-icon amber">!</div><div><span>Sans lecture</span><strong>{{ documents_without_confirmation }}</strong><small>Document(s) sans confirmation</small></div></article>
+    </section>
+
+    <section class="panel panel-wide">
+      <div class="panel-heading">
+        <div><p class="eyebrow">CONFIRMATIONS DE LECTURE</p><h2>Documents et utilisateurs</h2></div>
+        <a class="button small secondary" href="{% url 'pilot-documents' %}">Gérer les documents</a>
+      </div>
+      <p class="form-note">Une confirmation est créée automatiquement lorsqu’un étudiant, un tuteur ou un membre du jury télécharge le document.</p>
+
+      <form method="get" class="document-read-filter">
+        <label class="field"><span>Campagne</span><select name="campaign" onchange="this.form.submit()"><option value="">Toutes mes campagnes</option>{% for campaign in campaigns %}<option value="{{ campaign.id }}" {% if selected_campaign and selected_campaign.id == campaign.id %}selected{% endif %}>{{ campaign.name }} · {{ campaign.academic_year }}</option>{% endfor %}</select></label>
+        <noscript><button class="button secondary" type="submit">Filtrer</button></noscript>
+      </form>
+
+      {% if documents %}
+      <div class="document-read-list">
+        {% for document in documents %}
+        <article class="document-read-card">
+          <div class="document-read-heading">
+            <div>
+              <h3>{{ document.title }}</h3>
+              <small>{{ document.get_kind_display }} · Version {{ document.version }}{% if document.campaigns.all %} · {% for campaign in document.campaigns.all %}{{ campaign.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %} · Toutes les campagnes{% endif %}</small>
+            </div>
+            {% if document.confirmation_count %}<span class="status active">{{ document.confirmation_count }} lecture{{ document.confirmation_count|pluralize }}</span>{% else %}<span class="status neutral">Aucune lecture</span>{% endif %}
+          </div>
+          {% if document.confirmations %}
+          <details class="document-read-details">
+            <summary>Voir les utilisateurs ayant consulté ce document</summary>
+            <div class="document-readers">
+              {% for confirmation in document.confirmations %}
+              <div class="document-reader-row"><span class="action-icon">✓</span><div><strong>{{ confirmation.user.get_full_name|default:confirmation.user.username }}</strong><small>{{ confirmation.user.email|default:"Adresse e-mail non renseignée" }} · Consulté le {{ confirmation.read_at|date:"d/m/Y à H:i" }}</small></div></div>
+              {% endfor %}
+            </div>
+          </details>
+          {% else %}
+          <p class="muted document-read-empty">Aucune confirmation de lecture pour le moment.</p>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="document-empty-state"><div class="document-library-icon">✓</div><div><h2>Aucun document dans ce périmètre</h2><p>Les documents pédagogiques concernés apparaîtront ici.</p></div></div>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

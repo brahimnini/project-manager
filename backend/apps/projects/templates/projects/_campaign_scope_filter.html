@@ -1,0 +1,8 @@
+<form method="get" class="campaign-scope-filter">
+  <div class="field"><label for="campaign-scope">Campagne affichée</label><select id="campaign-scope" name="campaign">
+    <option value="">Campagnes actives</option>
+    {% for campaign in campaign_filter_options %}<option value="{{ campaign.id }}"{% if selected_campaign_id == campaign.id|stringformat:"s" %} selected{% endif %}>{{ campaign.name }} · {{ campaign.academic_year }} · {{ campaign.promotion }}</option>{% endfor %}
+  </select></div>
+  <button class="button secondary" type="submit">Filtrer</button>
+  {% if selected_campaign_id %}<a class="button small secondary" href="{{ request.path }}">Réinitialiser</a>{% endif %}
+</form>

@@ -1,0 +1,155 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon espace étudiant | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}"><script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="student" sidebar_active="student-workspace" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">PARCOURS ÉTUDIANT</p>
+        <h1>Mon groupe et mon sujet</h1>
+        <p class="muted">Constituez votre groupe, confirmez-le à l’unanimité, puis proposez ou sélectionnez un sujet.</p>
+      </div>
+      <div class="top-actions">
+        <a class="button secondary" href="/my-space/">← Mon espace personnel</a>
+        <a class="button primary" href="/meetings/export.ics" onclick="alert('Il faut télécharger ce nouveau fichier puis le réimporter dans Outlook. Pour éviter les doublons, supprimez auparavant l’ancien calendrier importé ou ses anciens événements.')" title="Télécharger mes réunions">↧ Exporter mes réunions</a>
+        {% include "projects/_user_menu.html" %}
+      </div>
+    </header>
+
+    {% if suspended_groups %}
+    <section class="workflow-blocking-alert">
+      <strong>Confirmation requise</strong>
+      <span>Vous devez confirmer votre participation avant de pouvoir effectuer d’autres actions dans votre groupe.</span>
+    </section>
+    {% endif %}
+
+    <section class="content-grid student-workflow-grid">
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">CRÉER UN GROUPE</p><h2>Constituer mon groupe</h2></div></div>
+        <p class="muted">Créez un groupe dans une campagne où vous êtes inscrit. Les autres étudiants pourront le rejoindre librement tant qu’il n’est pas complet.</p>
+        {% if available_campaigns %}
+        <form method="post" action="{% url 'student-action' %}" class="student-form student-group-create-form">
+          {% csrf_token %}<input type="hidden" name="action" value="create_group">
+          <div class="settings-grid">
+            <div class="field"><label for="{{ creation_form.campaign.id_for_label }}">{{ creation_form.campaign.label }}</label>{{ creation_form.campaign }}</div>
+            <div class="field"><label for="{{ creation_form.name.id_for_label }}">{{ creation_form.name.label }}</label>{{ creation_form.name }}</div>
+          </div>
+          <div class="form-actions"><button class="button primary" type="submit">＋ Créer le groupe</button></div>
+        </form>
+        {% else %}<p class="empty-state">Vous appartenez déjà à un groupe dans toutes vos campagnes.</p>{% endif %}
+      </article>
+
+      {% if available_groups and not groups %}
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">GROUPES OUVERTS</p><h2>Rejoindre un groupe</h2></div></div>
+        <div class="role-list">
+          {% for group in available_groups %}
+          <div class="role-row"><span class="action-icon">◎</span><div><strong>{{ group }}</strong><small>{{ group.campaign.name }} · {{ group.member_total }} / {{ group.campaign.max_group_size }} membre(s)</small><small class="group-member-summary">Membres déjà inscrits : {% for member in group.members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</small></div><form method="post" action="{% url 'student-action' %}">{% csrf_token %}<input type="hidden" name="action" value="join_group"><input type="hidden" name="group_id" value="{{ group.id }}"><button class="button small primary" type="submit">Rejoindre</button></form></div>
+          {% endfor %}
+        </div>
+      </article>
+      {% endif %}
+
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">MES GROUPES</p><h2>Composition et confirmation</h2></div></div>
+        {% if groups %}
+        <div class="student-group-list">
+          {% for group in groups %}
+          <section class="student-group-card">
+            <div class="student-group-heading"><div><strong>{{ group }}</strong><small>{{ group.campaign.name }} · {{ group.member_count }} / {{ group.campaign.max_group_size }} membre(s)</small></div>{% if group.finalized_at %}<span class="status active">Finalisé</span>{% elif group.is_complete %}<span class="status pending">Confirmation en attente</span>{% else %}<span class="status pending">Groupe incomplet</span>{% endif %}</div>
+            <div class="student-members">
+              {% for member in group.members.all %}<div class="student-member"><span>{{ member.user.get_full_name|default:member.user.username }}</span>{% if member.confirmed %}<span class="member-confirmed">✓ Confirmé</span>{% else %}<span class="member-waiting">En attente</span>{% endif %}</div>{% endfor %}
+            </div>
+            {% for assignment in group.topic_assignments.all %}
+            {% if assignment.topic.kind == "TUTOR_CATALOG" %}
+            <div class="selected-topic-summary">
+              <div><strong>Projet sélectionné</strong><span>{{ assignment.topic.title }} · {% if assignment.topic.tutor %}Tuteur : {{ assignment.topic.tutor.get_full_name|default:assignment.topic.tutor.username }}{% if assignment.topic.tutor.email %} · {{ assignment.topic.tutor.email }}{% endif %}{% else %}Tuteur non renseigné{% endif %}</span></div>
+              <a class="button small secondary" href="{% url 'student-catalog-topic-detail' assignment.topic.id %}">Consulter le sujet</a>
+            </div>
+            {% endif %}
+            {% endfor %}
+            {% if not group.finalized_at %}
+            <div class="student-group-footer">
+              {% if group.is_complete %}<span class="form-note">Tous les membres doivent confirmer pour finaliser le groupe.</span>{% else %}<span class="form-note">Le groupe pourra être finalisé à partir de {{ group.campaign.min_group_size }} membre(s).</span>{% endif %}
+              {% for member in group.members.all %}{% if member.user_id == request.user.id %}<form method="post" action="{% url 'student-action' %}">{% csrf_token %}<input type="hidden" name="action" value="confirm_group"><input type="hidden" name="group_id" value="{{ group.id }}">{% if member.confirmed %}<input type="hidden" name="confirmed" value="0"><button class="button small secondary" type="submit">Annuler ma confirmation</button>{% else %}<input type="hidden" name="confirmed" value="1"><button class="button small primary" type="submit">✓ Confirmer ma participation</button>{% endif %}</form>{% if not member.confirmed %}<form method="post" action="{% url 'student-action' %}">{% csrf_token %}<input type="hidden" name="action" value="leave_group"><input type="hidden" name="group_id" value="{{ group.id }}"><button class="button small danger" type="submit">Quitter le groupe</button></form>{% endif %}{% endif %}{% endfor %}
+            </div>
+            {% else %}<p class="form-note">Groupe finalisé le {{ group.finalized_at|date:"d/m/Y à H:i" }}. La proposition ou la sélection d’un sujet est maintenant ouverte.</p>{% endif %}
+          </section>
+          {% endfor %}
+        </div>
+        {% else %}<p class="empty-state">Vous n’avez pas encore de groupe. Créez-en un ou rejoignez un groupe ouvert.</p>{% endif %}
+      </article>
+
+      <section class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">MES SOUTENANCES</p><h2>Planning et composition du jury</h2></div></div>
+        {% if defense_sessions %}
+        <div class="role-list">
+          {% for session in defense_sessions %}
+          <div class="role-row" id="defense-{{ session.pk }}">
+            <span class="action-icon">▣</span>
+            <div>
+              <strong>{{ session.group }}</strong>
+              <small>{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }} · {{ session.get_mode_display }}{% if session.room %} · {{ session.room }}{% endif %}</small>
+              <small>Jury : {% for member in session.jury_members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if member.is_evaluation_responsible %} (responsable){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun membre désigné{% endfor %}</small>
+            </div>
+            <span class="status active">{{ session.get_status_display }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="empty-state">La date de soutenance et la composition du jury seront affichées ici après publication du planning.</p>{% endif %}
+      </section>
+
+      {% if finalized_group_count and not reservations %}
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">PROPOSER UN SUJET</p><h2>Proposition de mon groupe</h2></div></div>
+        <p class="muted">Après la finalisation unanime, votre groupe peut proposer son propre sujet. Le pilote pourra le valider, demander une correction ou le refuser.</p>
+        {% if finalized_group_count %}
+        <form method="post" action="{% url 'student-action' %}" class="student-form">
+          {% csrf_token %}<input type="hidden" name="action" value="propose_student_topic">
+          <div class="settings-grid">
+            <div class="field"><label for="{{ topic_form.group.id_for_label }}">{{ topic_form.group.label }}</label>{{ topic_form.group }}</div>
+            <div class="field"><label for="{{ topic_form.requested_tutor.id_for_label }}">{{ topic_form.requested_tutor.label }}</label>{{ topic_form.requested_tutor }}<small>Cette préférence sera examinée par le pilote.</small></div>
+            <div class="field topic-description-field"><label for="{{ topic_form.title.id_for_label }}">{{ topic_form.title.label }}</label>{{ topic_form.title }}</div>
+            <div class="field topic-description-field"><label for="{{ topic_form.description.id_for_label }}">{{ topic_form.description.label }}</label>{{ topic_form.description }}</div>
+          </div>
+          <div class="form-actions"><button class="button primary" type="submit">↗ Proposer le sujet au pilote</button></div>
+        </form>
+        {% else %}<p class="empty-state">Finalisez d’abord un groupe à l’unanimité pour proposer un sujet.</p>{% endif %}
+      </article>
+
+      {% endif %}
+
+      {% if student_topics %}
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">MES PROPOSITIONS</p><h2>Sujets proposés par mes groupes</h2></div></div>
+        <div class="role-list">{% for topic in student_topics %}<div class="role-row topic-row"><span class="action-icon">◇</span><div><strong>{{ topic.title }}</strong><small>{{ topic.proposed_by_group }} · {{ topic.get_status_display }}{% if topic.tutor %} · Tuteur affecté : {{ topic.tutor.get_full_name|default:topic.tutor.username }}{% if topic.tutor.email %} · {{ topic.tutor.email }}{% endif %}{% elif topic.requested_tutor %} · Tuteur souhaité : {{ topic.requested_tutor.get_full_name|default:topic.requested_tutor.username }}{% endif %}</small>{% if topic.status == "ASSIGNED" %}<small class="topic-success">✓ Sujet validé et tuteur affecté.</small>{% endif %}{% if topic.review_notes %}<small class="topic-review-note">Remarque du pilote : {{ topic.review_notes }}</small>{% endif %}</div><div class="topic-actions"><a class="button small secondary" href="{% url 'student-topic-detail' topic.id %}">Consulter</a>{% if topic.status == "DRAFT" or topic.status == "TO_CORRECT" %}<a class="button small primary" href="{% url 'student-topic-edit' topic.id %}">Modifier</a>{% endif %}</div></div>{% endfor %}</div>
+      </article>
+      {% endif %}
+
+      {% if available_topics %}
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">CATALOGUE DES TUTEURS</p><h2>Choisir un sujet disponible</h2></div></div>
+        <p class="muted">La réservation dure 24 heures. Chaque membre doit confirmer la sélection ; l’affectation du tuteur sera automatique après la dernière confirmation.</p>
+        <div class="role-list">{% for topic in available_topics %}<div class="role-row"><span class="action-icon">◇</span><div><strong>{{ topic.title }}</strong><small>{{ topic.campaign.name }} · {{ topic.tutor.get_full_name|default:topic.tutor.username }}{% if topic.tutor.email %} · {{ topic.tutor.email }}{% endif %} · {{ topic.description|truncatewords:28 }}</small></div><form method="post" action="{% url 'student-action' %}">{% csrf_token %}<input type="hidden" name="action" value="reserve_topic"><input type="hidden" name="topic_id" value="{{ topic.id }}"><input type="hidden" name="group_id" value="{{ topic.selection_group.id }}"><button class="button small primary" type="submit">Réserver 24 h</button></form></div>{% endfor %}</div>
+      </article>
+      {% endif %}
+
+      {% if reservations %}
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">SÉLECTIONS EN COURS</p><h2>Confirmations du groupe</h2></div></div>
+        <div class="role-list">{% for reservation in reservations %}<div class="reservation-card"><div class="student-group-heading"><div><strong>{{ reservation.topic.title }}</strong><small>{{ reservation.group }} · expire le {{ reservation.expires_at|date:"d/m/Y à H:i" }} · {{ reservation.confirmed_count }} / {{ reservation.member_count }} confirmation(s)</small>{% if reservation.topic.tutor %}<small class="contact-email">Tuteur : {{ reservation.topic.tutor.get_full_name|default:reservation.topic.tutor.username }}{% if reservation.topic.tutor.email %} · {{ reservation.topic.tutor.email }}{% endif %}</small>{% endif %}</div><span class="status pending">Réservé</span></div><div class="student-members">{% for member in reservation.group.members.all %}<div class="student-member"><span>{{ member.user.get_full_name|default:member.user.username }}</span>{% if member.selection_confirmed %}<span class="member-confirmed">✓ Sélection confirmée</span>{% else %}<span class="member-waiting">En attente</span>{% endif %}</div>{% endfor %}</div><div class="reservation-actions"><a class="button small secondary" href="{% url 'student-catalog-topic-detail' reservation.topic.id %}">Consulter le sujet</a>{% if not reservation.current_user_confirmed %}<form method="post" action="{% url 'student-action' %}">{% csrf_token %}<input type="hidden" name="action" value="confirm_topic"><input type="hidden" name="group_id" value="{{ reservation.group.id }}"><input type="hidden" name="reservation_id" value="{{ reservation.id }}"><button class="button small primary" type="submit">✓ Confirmer la sélection</button></form>{% else %}<span class="member-confirmed">✓ Votre confirmation est enregistrée</span>{% endif %}<form method="post" action="{% url 'student-action' %}">{% csrf_token %}<input type="hidden" name="action" value="release_topic"><input type="hidden" name="group_id" value="{{ reservation.group.id }}"><input type="hidden" name="reservation_id" value="{{ reservation.id }}"><button class="button small danger" type="submit">Annuler la réservation</button></form></div></div>{% endfor %}</div>
+      </article>
+      {% endif %}
+
+    </section>
+  </main>
+</body>
+</html>

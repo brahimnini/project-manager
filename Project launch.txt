@@ -1,0 +1,36 @@
+1. Démarrez Docker Desktop.
+2. Ouvrez PowerShell dans le dossier du projet :
+   cd "\\100.85.51.6\Homelab-Archive\ESAIP-Project-Manager" ou cd Z:
+3. Lancez les conteneurs en arrière-plan :
+   docker compose up --build -d
+4. Appliquez les migrations si nécessaire :
+   docker compose exec web python manage.py migrate
+5. Vérifiez l’état des services :
+   docker compose ps
+Les deux conteneurs doivent être actifs, avec PostgreSQL indiqué comme healthy.
+Accès à l’application :
+   - Administration Django : http://localhost:8000/admin/
+Pour voir les journaux :
+   docker compose logs -f web
+Pour arrêter le projet :
+   docker compose down
+
+la page de connexion :
+	http://localhost:8000/admin/login/
+Connexion à Django : User : root; pass : admin
+		     User : superuser; pass : admin
+
+Connexion de test : 
+Connexion en tant que pilote :
+	http://localhost:8000/pilot/
+Déconnexion
+	http://localhost:8000/admin/logout/
+Notification
+	http://localhost:8000/notifications/
+Résultats
+	http://localhost:8000/results/
+L’écran Paramètres de l’application est disponible :
+	http://localhost:8000/platform-settings/
+
+Visualiser les mails envoyés dans les logs:
+	docker compose logs -f --tail=0 web

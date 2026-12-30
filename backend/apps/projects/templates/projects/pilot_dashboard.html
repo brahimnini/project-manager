@@ -1,0 +1,119 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pilotage | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}"><script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-dashboard" %}
+
+  <main class="pilot-main">
+    <header class="topbar">
+      <div><p class="eyebrow">ESPACE PILOTE</p><h1>Pilotage global</h1><p class="muted">Suivez les campagnes, les groupes et les décisions à traiter.</p></div>
+    {% include "projects/_user_menu.html" %}</header>
+
+    <section class="campaign-strip" aria-label="Campagnes suivies">
+      <div class="section-title"><h2>Campagnes suivies</h2></div>
+      <div class="campaign-list">
+        {% for campaign in campaigns %}<span class="campaign-chip"><i></i>{{ campaign.name }} · {{ campaign.academic_year }}</span>{% empty %}<span class="muted">Aucune campagne affectée.</span>{% endfor %}
+      </div>
+    </section>
+
+    <section class="metrics-grid" aria-label="Indicateurs">
+      <article class="metric-card"><div class="metric-icon blue">◎</div><div><span>Groupes suivis</span><strong>{{ group_count }}</strong><small>Sur vos campagnes</small></div></article>
+      <article class="metric-card"><div class="metric-icon amber">◇</div><div><span>Sujets à traiter</span><strong>{{ topic_review_count }}</strong><small>Propositions ou corrections</small></div></article>
+      <article class="metric-card"><div class="metric-icon violet">✓</div><div><span>Résultats à publier</span><strong>{{ pending_evaluation_count }}</strong><small>Fiches validées</small></div></article>
+      <article class="metric-card"><div class="metric-icon green">♢</div><div><span>Notifications</span><b class="badge notification-badge" data-notification-badge{% if not unread_count %} hidden{% endif %}>{{ unread_count }}</b><strong>{{ unread_count }}</strong><small>Non lues</small></div></article>
+    </section>
+
+    <section class="panel pilot-alerts"><div class="panel-heading"><div><p class="eyebrow">ALERTES OPÉRATIONNELLES</p><h2>Éléments nécessitant une action</h2></div></div><div class="alert-grid"><a href="/pilot/groups/" class="alert-item"><span class="action-icon amber">◎</span><span><b>Groupes à suivre</b><small>{{ groups_to_follow }} groupe(s) non finalisé(s)</small></span></a><a href="{% url 'pilot-meeting-tracking' %}" class="alert-item"><span class="action-icon violet">◷</span><span><b>Réunions à suivre</b><small>{{ meetings_to_follow }} réunion(s) à traiter</small></span></a><a href="{% url 'pilot-deliverables' %}" class="alert-item"><span class="action-icon blue">□</span><span><b>Livrables déposés</b><small>{{ deliverables_to_follow }} livrable(s) à examiner</small></span></a><a href="/pilot/evaluations/" class="alert-item"><span class="action-icon green">★</span><span><b>Fiches soumises</b><small>{{ submitted_evaluation_count }} fiche(s) à valider</small></span></a></div></section>
+
+    {% if tutor_topics_to_review %}
+    <section class="panel panel-wide topic-review-panel">
+      <div class="panel-heading"><div><p class="eyebrow">SUJETS TUTEUR À TRAITER</p><h2>Validation des propositions</h2></div></div>
+      <p class="muted topic-intro">Validez les sujets destinés au catalogue, ou retournez-les au tuteur avec une remarque.</p>
+      <div class="topic-review-list">
+        {% for topic in tutor_topics_to_review %}
+        <article class="topic-review-item">
+          <div class="topic-review-heading"><div><strong>{{ topic.title }}</strong><small>{{ topic.campaign.name }} · Tuteur : {{ topic.tutor.get_full_name|default:topic.tutor.username }} · {{ topic.get_status_display }}</small>{% if topic.tutor_revision_pending %}<span class="revision-badge">↻ Modifié par le tuteur{% if topic.tutor_revision_at %} le {{ topic.tutor_revision_at|date:"d/m/Y à H:i" }}{% endif %}</span>{% endif %}</div><a class="button small secondary" href="{% url 'pilot-topic-detail' topic.id %}" title="Consulter le sujet">Consulter</a></div>
+          <p class="topic-review-description">{{ topic.description|truncatewords:45 }}</p>
+          <form method="post" action="{% url 'pilot-topic-action' topic.id %}" class="topic-review-form">
+            {% csrf_token %}
+            <textarea name="review_notes" rows="2" placeholder="Remarque du pilote (obligatoire pour une correction ou un refus)"></textarea>
+            <div class="topic-review-actions">
+              <button class="button small primary" type="submit" name="action" value="validate">✓ Valider le sujet</button>
+              <button class="button small warning" type="submit" name="action" value="request_correction">↩ Demander une correction</button>
+              <button class="button small danger" type="submit" name="action" value="refuse">× Refuser</button>
+            </div>
+          </form>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if student_topics_to_review %}
+    <section class="panel panel-wide topic-review-panel">
+      <div class="panel-heading"><div><p class="eyebrow">PROPOSITIONS ÉTUDIANTES À TRAITER</p><h2>Validation des sujets de groupe</h2></div></div>
+      <p class="muted topic-intro">Le groupe peut demander un tuteur ; le choix final est décidé par le pilote.</p>
+      <div class="topic-review-list">
+        {% for topic in student_topics_to_review %}
+        <article class="topic-review-item">
+          <div class="topic-review-heading"><div><strong>{{ topic.title }}</strong><small>{{ topic.proposed_by_group }} · {{ topic.campaign.name }} · {% if topic.requested_tutor %}Tuteur souhaité : {{ topic.requested_tutor.get_full_name|default:topic.requested_tutor.username }}{% else %}Aucun tuteur souhaité{% endif %} · {{ topic.get_status_display }}</small>{% if topic.student_revision_pending %}<span class="revision-badge student-revision-badge">↻ Nouvelle version soumise{% if topic.student_revision_at %} le {{ topic.student_revision_at|date:"d/m/Y à H:i" }}{% endif %}</span>{% endif %}</div><a class="button small secondary" href="{% url 'pilot-topics' %}?campaign={{ topic.campaign_id }}" title="Consulter les sujets de la campagne">Consulter</a></div>
+          <p class="topic-review-description">{{ topic.description|truncatewords:45 }}</p>
+          <form method="post" action="{% url 'pilot-topic-action' topic.id %}" class="topic-review-form">
+            {% csrf_token %}
+            <label class="field"><span>Tuteur affecté</span><select name="tutor_id" required><option value="">Sélectionnez un tuteur</option>{% for tutor in topic.available_tutors %}<option value="{{ tutor.id }}" {% if topic.requested_tutor_id == tutor.id %}selected{% endif %}>{{ tutor.get_full_name|default:tutor.username }}</option>{% endfor %}</select></label>
+            <textarea name="review_notes" rows="2" placeholder="Remarque du pilote (obligatoire pour une correction ou un refus)"></textarea>
+            <div class="topic-review-actions">
+              <button class="button small primary" type="submit" name="action" value="validate">✓ Valider et affecter</button>
+              <button class="button small warning" type="submit" name="action" value="request_correction">↩ Demander une correction</button>
+              <button class="button small danger" type="submit" name="action" value="refuse">× Refuser</button>
+            </div>
+          </form>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="content-grid">
+      <article class="panel panel-main">
+        <div class="panel-heading"><div><p class="eyebrow">ACCÈS RAPIDES</p><h2>Actions de pilotage</h2></div></div>
+        <div class="action-grid">
+          <a class="action-card" href="/pilot/campaigns/" title="Ouvrir les campagnes"><span class="action-icon">▦</span><span><b>Campagnes</b><small>Calendrier et paramètres</small></span><span class="chevron">›</span></a><a class="action-card" href="{% url 'pilot-documents' %}" title="Gérer les documents pédagogiques"><span class="action-icon">▤</span><span><b>Documents pédagogiques</b><small>Guides, modèles et fiches à télécharger</small></span><span class="chevron">›</span></a><a class="action-card" href="{% url 'pilot-document-read-confirmations' %}" title="Suivre les lectures"><span class="action-icon">✓</span><span><b>Suivi des lectures</b><small>Utilisateurs ayant consulté les documents</small></span><span class="chevron">›</span></a><a class="action-card" href="/pilot/users/" title="Gérer les utilisateurs et inscriptions"><span class="action-icon">♙</span><span><b>Utilisateurs et inscriptions</b><small>Étudiants, tuteurs et jurés par campagne</small></span><span class="chevron">›</span></a><a class="action-card" href="/pilot/tutor-assignments/" title="Changer le tuteur d’un groupe"><span class="action-icon">↻</span><span><b>Tuteurs affectés</b><small>{{ assigned_topic_count }} sujet(s) attribué(s), réaffectation contrôlée</small></span><span class="chevron">›</span></a>
+          
+          {% if can_manage_application_settings %}<a class="action-card" href="/platform-settings/" title="Paramètres de l’application"><span class="action-icon">⚙</span><span><b>Paramètres de l’application</b><small>Communication et courriels</small></span><span class="chevron">›</span></a>{% endif %}
+          
+          <a class="action-card" href="/pilot/groups/" title="Suivre les groupes"><span class="action-icon">◎</span><span><b>Suivi des groupes</b><small>Groupes finalisés, en constitution et étudiants sans groupe</small></span><span class="chevron">›</span></a>
+          <a class="action-card" href="{% url 'pilot-topics' %}" title="Ouvrir les sujets"><span class="action-icon">◇</span><span><b>Sujets et affectations</b><small>Propositions, réservations et décisions</small></span><span class="chevron">›</span></a>
+          <a class="action-card" href="{% url 'pilot-meeting-tracking' %}" title="Suivre les réunions des groupes"><span class="action-icon">◷</span><span><b>Suivi des réunions</b><small>Réunions, comptes rendus et tuteurs</small></span><span class="chevron">›</span></a>
+          <details class="action-card-group">
+            <summary class="action-card" title="Gérer les soutenances et les jurys"><span class="action-icon">◫</span><span><b>Soutenances et jurys</b><small>Planning, composition et exports</small></span><span class="chevron">›</span></summary>
+            <div class="action-card-group-items">
+              <a href="/pilot/defenses/">Gérer les soutenances et les jurys</a>
+              <a href="/pilot/defenses/planning/">Proposer un planning</a>
+            </div>
+          </details><details class="export-menu">
+            <summary class="action-card"><span class="action-icon">↧</span><span><b>Exporter le planning</b><small>ICS, PDF ou Excel</small></span><span class="chevron">›</span></summary>
+            <div class="export-menu-items">
+              <a href="/pilot/defenses/export.ics" onclick="alert('Il faut télécharger ce nouveau fichier puis le réimporter dans Outlook. Pour éviter les doublons, supprimez auparavant l’ancien calendrier importé ou ses anciens événements.')">Planning ICS</a>
+              <a href="/pilot/defenses/export.pdf">Planning PDF</a>
+              <a href="/pilot/defenses/export.xlsx">Planning Excel</a>
+            </div>
+          </details>
+          <a class="action-card" href="/pilot/evaluations/" title="Ouvrir les évaluations"><span class="action-icon">★</span><span><b>Évaluations</b><small>Validation et publication</small></span><span class="chevron">›</span></a><a class="action-card" href="{% url 'pilot-post-defense' %}" title="Clôturer les dossiers"><span class="action-icon">✓</span><span><b>Clôture après-soutenance</b><small>Suivi des fiches et publication des résultats</small></span><span class="chevron">›</span></a>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">AGENDA</p><h2>Prochaines soutenances</h2></div><a class="icon-button" href="/pilot/defenses/" title="Voir le planning" aria-label="Voir le planning">↗</a></div>
+        <div class="agenda-list">{% for defense in upcoming_defenses %}<div class="agenda-item"><time>{{ defense.starts_at|date:"d M" }}<b>{{ defense.starts_at|date:"H:i" }}</b></time><div><strong>{{ defense.group }}</strong><span>{{ defense.room|default:"Distanciel" }}</span></div></div>{% empty %}<p class="empty-state">Aucune soutenance programmée.</p>{% endfor %}</div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,178 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dossier complet · {{ group }} | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-groups" %}
+
+  <main class="pilot-main">
+    <header class="topbar dossier-header">
+      <div>
+        <p class="eyebrow">DOSSIER COMPLET DU GROUPE</p>
+        <h1>{{ group }}</h1>
+        <p class="muted">{{ group.campaign.name }} · {{ group.campaign.academic_year }} · {{ group.campaign.promotion }}</p>
+        <p class="dossier-intro">Consultation rétroactive et corrections métier contrôlées. Chaque modification réalisée ici est journalisée.</p>
+      </div>
+      <div class="top-actions"><a class="button secondary" href="{% url 'pilot-group-overview' %}">← Retour aux groupes</a>{% include "projects/_user_menu.html" %}</div>
+    </header>
+
+    <section class="metrics-grid dossier-metrics" aria-label="Synthèse du dossier">
+      <article class="metric-card"><div class="metric-icon blue">♙</div><div><span>Membres</span><strong>{{ members|length }} / {{ group.campaign.max_group_size }}</strong><small>{% if group.is_complete %}Effectif minimal atteint{% else %}Effectif minimal non atteint{% endif %}</small></div></article>
+      <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Suivi</span><strong>{{ meetings|length }} réunion(s)</strong><small>{{ submissions|length }} livrable(s) · {% if defense %}Soutenance définie{% else %}Soutenance non définie{% endif %}</small></div></article>
+      <article class="metric-card"><div class="metric-icon violet">◇</div><div><span>Évaluation</span><strong>{% if evaluation %}{{ evaluation.get_status_display }}{% else %}Non créée{% endif %}</strong><small>{% if evaluation and evaluation.collective_grade is not None %}Moyenne : {{ evaluation.collective_grade|floatformat:2 }} / 20{% else %}Aucune moyenne disponible{% endif %}</small></div></article>
+    </section>
+
+    <section class="dossier-sections">
+      <details class="panel dossier-section" {% if open_section == 'group' %}open{% endif %}>
+        <summary><span class="dossier-section-number">1</span><span><strong>Création du groupe</strong><small>Campagne, nom et dates de constitution</small></span></summary>
+        <div class="dossier-section-body">
+          <form method="post" class="dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_group"><input type="hidden" name="section" value="group">
+            <div class="dossier-readonly"><span>Campagne</span><strong>{{ group.campaign }}</strong><small>Numéro automatique : G{{ group.identifier }}</small></div>
+            <div class="dossier-grid">
+              <label class="field"><span>Nom de l’équipe</span><input type="text" name="name" value="{{ group.name }}" maxlength="150"></label>
+              <label class="field"><span>Groupe finalisé le</span><input type="datetime-local" name="finalized_at" value="{{ group.finalized_at|date:'Y-m-d\\TH:i' }}"><small>À modifier uniquement pour corriger l’historique de constitution.</small></label>
+              <label class="field"><span>Validation pédagogique le</span><input type="datetime-local" name="pedagogically_validated_at" value="{{ group.pedagogically_validated_at|date:'Y-m-d\\TH:i' }}"></label>
+            </div>
+            <div class="dossier-actions"><button class="button primary" type="submit">Enregistrer le groupe</button></div>
+          </form>
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'members' %}open{% endif %}>
+        <summary><span class="dossier-section-number">2</span><span><strong>Composition et confirmations</strong><small>{{ members|length }} membre(s) et état de confirmation</small></span></summary>
+        <div class="dossier-section-body">
+          <form method="post" class="dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_members"><input type="hidden" name="section" value="members">
+            <div class="dossier-record-list">
+              {% for member in members %}
+              <label class="dossier-record-card dossier-check-row"><span class="dossier-avatar">♙</span><span class="dossier-record-main"><strong>{{ member.user.get_full_name|default:member.user.username }}</strong><small>{{ member.user.email|default:'Adresse e-mail non renseignée' }}</small></span><span class="dossier-check"><input type="checkbox" name="confirmed_{{ member.pk }}" {% if member.confirmed %}checked{% endif %}><span>Participation confirmée</span></span></label>
+              {% empty %}<p class="empty-state">Aucun membre n’est enregistré dans ce groupe.</p>{% endfor %}
+            </div>
+            {% if members %}<div class="dossier-actions"><button class="button primary" type="submit">Enregistrer les confirmations</button></div>{% endif %}
+          </form>
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'topic' %}open{% endif %}>
+        <summary><span class="dossier-section-number">3</span><span><strong>Sujet et tuteur</strong><small>{{ topics|length }} sujet(s) lié(s) au groupe</small></span></summary>
+        <div class="dossier-section-body dossier-record-list">
+          {% for topic in topics %}
+          <form method="post" class="dossier-record-card dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_topic"><input type="hidden" name="section" value="topic"><input type="hidden" name="topic_id" value="{{ topic.pk }}">
+            <div class="dossier-record-heading"><div><strong>{{ topic.title }}</strong><small>{% if topic.kind == 'STUDENT_PROPOSAL' %}Proposition du groupe{% else %}Sujet proposé par un tuteur{% endif %} · créé le {{ topic.created_at|date:'d/m/Y à H:i' }}</small></div><span class="status-pill">{{ topic.get_status_display }}</span></div>
+            <div class="dossier-grid">
+              <label class="field"><span>Titre</span><input type="text" name="title" value="{{ topic.title }}" required></label>
+              <label class="field"><span>État métier</span><select name="status">{% for value,label in topic_status_choices %}<option value="{{ value }}" {% if topic.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label class="field"><span>Tuteur affecté</span><select name="tutor_id"><option value="">Aucun tuteur</option>{% for tutor in tutor_candidates %}<option value="{{ tutor.pk }}" {% if topic.tutor_id == tutor.pk %}selected{% endif %}>{{ tutor.get_full_name|default:tutor.username }} · {{ tutor.email }}</option>{% endfor %}</select></label>
+              <label class="field field-wide"><span>Description</span><textarea name="description" rows="4">{{ topic.description }}</textarea></label>
+              <label class="field field-wide"><span>Remarques du pilote</span><textarea name="review_notes" rows="3">{{ topic.review_notes }}</textarea></label>
+            </div>
+            <div class="dossier-actions"><button class="button primary" type="submit">Enregistrer le sujet</button></div>
+          </form>
+          {% empty %}<p class="empty-state">Aucun sujet proposé, réservé ou attribué à ce groupe.</p>{% endfor %}
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'meeting' %}open{% endif %}>
+        <summary><span class="dossier-section-number">4</span><span><strong>Réunions et comptes rendus</strong><small>{{ meetings|length }} réunion(s) enregistrée(s)</small></span></summary>
+        <div class="dossier-section-body dossier-record-list">
+          {% for meeting in meetings %}
+          <form method="post" class="dossier-record-card dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_meeting"><input type="hidden" name="section" value="meeting"><input type="hidden" name="meeting_id" value="{{ meeting.pk }}">
+            <div class="dossier-record-heading"><div><strong>{% if meeting.definition %}R{{ meeting.definition.sequence }} · {{ meeting.definition.title }}{% else %}Rencontre supplémentaire{% endif %}</strong><small>État actuel : {{ meeting.get_status_display }}</small></div><span class="status-pill">{{ meeting.get_status_display }}</span></div>
+            <div class="dossier-grid">
+              <label class="field"><span>Début proposé</span><input type="datetime-local" name="proposed_start" value="{{ meeting.proposed_start|date:'Y-m-d\\TH:i' }}" required></label>
+              <label class="field"><span>Fin proposée</span><input type="datetime-local" name="proposed_end" value="{{ meeting.proposed_end|date:'Y-m-d\\TH:i' }}"></label>
+              <label class="field"><span>Début confirmé</span><input type="datetime-local" name="confirmed_start" value="{{ meeting.confirmed_start|date:'Y-m-d\\TH:i' }}"></label>
+              <label class="field"><span>Fin confirmée</span><input type="datetime-local" name="confirmed_end" value="{{ meeting.confirmed_end|date:'Y-m-d\\TH:i' }}"></label>
+              <label class="field"><span>État métier</span><select name="status">{% for value,label in meeting_status_choices %}<option value="{{ value }}" {% if meeting.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label class="field field-wide"><span>Ordre du jour</span><textarea name="agenda" rows="3" required>{{ meeting.agenda }}</textarea></label>
+              <label class="field field-wide"><span>Travaux réalisés</span><textarea name="work_completed" rows="3">{{ meeting.work_completed }}</textarea></label>
+              <label class="field"><span>Difficultés</span><textarea name="difficulties" rows="3">{{ meeting.difficulties }}</textarea></label>
+              <label class="field"><span>Décisions</span><textarea name="decisions" rows="3">{{ meeting.decisions }}</textarea></label>
+              <label class="field"><span>Prochaines actions</span><textarea name="next_actions" rows="3">{{ meeting.next_actions }}</textarea></label>
+              <label class="field"><span>Documents associés</span><textarea name="documents" rows="3">{{ meeting.documents }}</textarea></label>
+              <label class="field field-wide"><span>Observations du tuteur</span><textarea name="tutor_observations" rows="3">{{ meeting.tutor_observations }}</textarea></label>
+              <label class="field field-wide"><span>Remarques du pilote</span><textarea name="pilot_review_notes" rows="3">{{ meeting.pilot_review_notes }}</textarea></label>
+            </div>
+            <div class="dossier-actions"><button class="button primary" type="submit">Enregistrer la réunion</button></div>
+          </form>
+          {% empty %}<p class="empty-state">Aucune réunion n’est enregistrée pour ce groupe.</p>{% endfor %}
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'deliverable' %}open{% endif %}>
+        <summary><span class="dossier-section-number">5</span><span><strong>Livrables</strong><small>{{ submissions|length }} dépôt(s) lié(s) au groupe</small></span></summary>
+        <div class="dossier-section-body dossier-record-list">
+          {% for submission in submissions %}
+          <form method="post" enctype="multipart/form-data" class="dossier-record-card dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_deliverable"><input type="hidden" name="section" value="deliverable"><input type="hidden" name="submission_id" value="{{ submission.pk }}">
+            <div class="dossier-record-heading"><div><strong>{{ submission.definition.title }} · version {{ submission.version }}</strong><small>{% if submission.submitted_at %}Déposé le {{ submission.submitted_at|date:'d/m/Y à H:i' }}{% else %}Non déposé{% endif %}</small></div><span class="status-pill">{{ submission.get_status_display }}</span></div>
+            <div class="dossier-grid">
+              <label class="field"><span>État métier</span><select name="status">{% for value,label in submission_status_choices %}<option value="{{ value }}" {% if submission.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label class="field"><span>Lien GED</span><input type="url" name="external_url" value="{{ submission.external_url }}"></label>
+              <label class="field field-wide"><span>Remarques / commentaires</span><textarea name="comments" rows="5">{{ submission.comments }}</textarea></label>
+              <label class="field field-wide"><span>Remplacer le fichier</span><input type="file" name="file"><small>{% if submission.file %}Fichier actuel : {{ submission.file.name }}{% endif %}</small></label>
+            </div>
+            <div class="dossier-actions"><button class="button primary" type="submit">Enregistrer le livrable</button>{% if submission.file %}<a class="button secondary" href="{{ submission.file.url }}" target="_blank" rel="noopener">Télécharger le fichier</a>{% endif %}</div>
+          </form>
+          {% empty %}<p class="empty-state">Aucun livrable n’est enregistré pour ce groupe.</p>{% endfor %}
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'defense' %}open{% endif %}>
+        <summary><span class="dossier-section-number">6</span><span><strong>Soutenance</strong><small>Créneau, salle et composition du jury</small></span></summary>
+        <div class="dossier-section-body">
+          {% if defense %}
+          <form method="post" class="dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_defense"><input type="hidden" name="section" value="defense"><input type="hidden" name="defense_id" value="{{ defense.pk }}">
+            <div class="dossier-record-heading"><div><strong>{{ defense.get_status_display }}</strong><small>Créneau actuel : {{ defense.starts_at|date:'d/m/Y à H:i' }} – {{ defense.ends_at|date:'H:i' }} · {{ defense.room|default:'Salle non renseignée' }}</small></div><span class="status-pill">{{ defense.get_status_display }}</span></div>
+            <div class="dossier-grid">
+              <label class="field"><span>Début</span><input type="datetime-local" name="starts_at" value="{{ defense.starts_at|date:'Y-m-d\\TH:i' }}" required></label>
+              <label class="field"><span>Fin</span><input type="time" name="ends_at" value="{{ defense.ends_at|date:'H:i' }}" required></label>
+              <label class="field"><span>Mode</span><select name="mode"><option value="ONSITE" {% if defense.mode == 'ONSITE' %}selected{% endif %}>Présentiel</option><option value="REMOTE" {% if defense.mode == 'REMOTE' %}selected{% endif %}>Distanciel</option><option value="HYBRID" {% if defense.mode == 'HYBRID' %}selected{% endif %}>Hybride</option></select></label>
+              <label class="field"><span>Salle</span><input type="text" name="room" value="{{ defense.room }}"></label>
+              <label class="field field-wide"><span>Lien de visioconférence</span><input type="url" name="meeting_url" value="{{ defense.meeting_url }}"></label>
+            </div>
+            <div class="dossier-actions">{% if defense.status == 'COMPLETED' or evaluation and evaluation.published_at %}<span class="dossier-lock-note">Cette soutenance est verrouillée par la publication des résultats.</span>{% else %}<button class="button primary" type="submit">Enregistrer la soutenance</button>{% endif %}<a class="button secondary" href="{% url 'pilot-defenses' %}?open={{ defense.pk }}">Ouvrir la gestion des jurys</a></div>
+          </form>
+          <div class="dossier-subsection"><h3>Composition du jury</h3><div class="dossier-record-list">{% for member in defense.jury_members.all %}<div class="dossier-record-card compact"><strong>{{ member.user.get_full_name|default:member.user.username }}</strong><small>{{ member.get_role_display }}{% if member.is_evaluation_responsible %} · Responsable de l’évaluation{% endif %} · {{ member.user.email|default:'Adresse e-mail non renseignée' }}</small></div>{% empty %}<p class="empty-state">Aucun membre de jury n’est enregistré.</p>{% endfor %}</div></div>
+          {% else %}<p class="empty-state">Aucune soutenance n’est encore définie pour ce groupe.</p>{% endif %}
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'evaluation' %}open{% endif %}>
+        <summary><span class="dossier-section-number">7</span><span><strong>Évaluation et résultats</strong><small>Notes, moyenne et état de publication</small></span></summary>
+        <div class="dossier-section-body">
+          {% if evaluation %}
+          <div class="dossier-evaluation-summary"><div><span>État</span><strong>{{ evaluation.get_status_display }}</strong></div><div><span>Moyenne collective</span><strong>{% if evaluation.collective_grade is not None %}{{ evaluation.collective_grade|floatformat:2 }} / 20{% else %}—{% endif %}</strong></div><div><span>Publication</span><strong>{% if evaluation.published_at %}{{ evaluation.published_at|date:'d/m/Y à H:i' }}{% else %}Non publiée{% endif %}</strong></div></div>
+          {% if evaluation.status == 'VALIDATED' %}<div class="dossier-lock-note">Cette fiche est validée définitivement. Utilisez la fiche d’évaluation pour la rouvrir selon la procédure prévue.</div>{% endif %}
+          <form method="post" class="dossier-form">
+            {% csrf_token %}<input type="hidden" name="action" value="update_evaluation"><input type="hidden" name="section" value="evaluation"><input type="hidden" name="evaluation_id" value="{{ evaluation.pk }}">
+            <div class="dossier-grid dossier-grade-grid">
+              <label class="field"><span>Oral A</span><input type="number" step="0.01" min="0" max="20" name="oral_a" value="{{ evaluation.oral_a|default_if_none:'' }}"></label><label class="field"><span>Oral B</span><input type="number" step="0.01" min="0" max="20" name="oral_b" value="{{ evaluation.oral_b|default_if_none:'' }}"></label><label class="field"><span>Rapport A</span><input type="number" step="0.01" min="0" max="20" name="report_a" value="{{ evaluation.report_a|default_if_none:'' }}"></label><label class="field"><span>Rapport B</span><input type="number" step="0.01" min="0" max="20" name="report_b" value="{{ evaluation.report_b|default_if_none:'' }}"></label><label class="field"><span>Technique A</span><input type="number" step="0.01" min="0" max="20" name="technical_a" value="{{ evaluation.technical_a|default_if_none:'' }}"></label><label class="field"><span>Technique B</span><input type="number" step="0.01" min="0" max="20" name="technical_b" value="{{ evaluation.technical_b|default_if_none:'' }}"></label>
+              <label class="field dossier-check-field"><span>Conformité confirmée</span><input type="checkbox" name="conformity_confirmed" {% if evaluation.conformity_confirmed %}checked{% endif %}></label>
+              <label class="field field-wide"><span>Commentaires du jury</span><textarea name="comments" rows="5">{{ evaluation.comments }}</textarea></label>
+            </div>
+            {% if evaluation.status != 'VALIDATED' %}<div class="dossier-actions"><button class="button primary" type="submit">Enregistrer l’évaluation</button><a class="button secondary" href="{% url 'pilot-evaluation-detail' evaluation.id %}">Ouvrir la validation et la publication</a></div>{% else %}<div class="dossier-actions"><a class="button secondary" href="{% url 'pilot-evaluation-detail' evaluation.id %}">Ouvrir la validation et la publication</a></div>{% endif %}
+          </form>
+          {% if adjustments %}<div class="dossier-subsection"><h3>Ajustements individuels</h3><div class="dossier-record-list">{% for adjustment in adjustments %}<div class="dossier-record-card compact"><strong>{{ adjustment.student.get_full_name|default:adjustment.student.username }}</strong><small>Ajustement : {{ adjustment.adjustment }} · Note finale : {{ adjustment.individual_grade|floatformat:2 }} / 20 · {{ adjustment.justification }}</small></div>{% endfor %}</div></div>{% endif %}
+          {% else %}<p class="empty-state">Aucune fiche d’évaluation n’est encore créée pour ce groupe.</p>{% endif %}
+        </div>
+      </details>
+
+      <details class="panel dossier-section" {% if open_section == 'history' %}open{% endif %}>
+        <summary><span class="dossier-section-number">↺</span><span><strong>Historique des modifications</strong><small>Journal des actions liées au dossier</small></span></summary>
+        <div class="dossier-section-body"><div class="dossier-history">{% for event in audit_events %}<div class="dossier-history-row"><span class="dossier-history-date">{{ event.created_at|date:'d/m/Y à H:i' }}</span><div><strong>{{ event.action }}</strong><small>{% if event.actor %}{{ event.actor.get_full_name|default:event.actor.username }}{% else %}Système{% endif %} · {{ event.object_type }} #{{ event.object_id }}</small><code>{{ event.details }}</code></div></div>{% empty %}<p class="empty-state">Aucune modification journalisée pour ce dossier.</p>{% endfor %}</div></div>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

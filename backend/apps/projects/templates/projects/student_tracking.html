@@ -1,0 +1,92 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi des réunions | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+  <script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+{% include "projects/_sidebar.html" with sidebar_role="student" sidebar_active="student-tracking" %}
+<main class="pilot-main">
+  <header class="topbar">
+    <div><p class="eyebrow">SUIVI DES PROJETS</p><h1>Suivi des réunions</h1><p class="muted">Proposez vos créneaux, consultez les réponses du tuteur et transmettez les comptes rendus de votre groupe.</p></div>
+    <div class="top-actions"><a class="button secondary" href="/student/">← Mon groupe</a><a class="button primary" href="/meetings/export.ics" onclick="alert('Il faut télécharger ce nouveau fichier puis le réimporter dans Outlook. Pour éviter les doublons, supprimez auparavant l’ancien calendrier importé ou ses anciens événements.')" title="Télécharger mes réunions">↧ Exporter mes réunions</a></div>
+    {% include "projects/_user_menu.html" %}
+  </header>
+
+  <section class="tracking-standard-layout">
+  <section class="panel meeting-tracking-panel">
+    <div class="panel-heading"><div><p class="eyebrow">RENCONTRES</p><h2>Proposer un créneau et suivre les réunions</h2></div></div>
+    <p class="muted">Proposez une date et un horaire pour une rencontre de votre groupe. Le tuteur pourra confirmer le créneau ou proposer une alternative.</p>
+    {% if meeting_form.group.field.queryset %}
+    <form method="post" action="{% url 'student-action' %}" class="student-form meeting-proposal-form">
+      {% csrf_token %}<input type="hidden" name="action" value="propose_meeting"><input type="hidden" name="return_to" value="tracking">
+      <div class="settings-grid">
+        <label class="field"><span>{{ meeting_form.group.label }}</span>{{ meeting_form.group }}</label>
+        <label class="field"><span>{{ meeting_form.definition.label }}</span>{{ meeting_form.definition }}</label>
+        <label class="field"><span>{{ meeting_form.meeting_date.label }}</span>{{ meeting_form.meeting_date }}</label>
+        <label class="field"><span>{{ meeting_form.meeting_start_time.label }}</span>{{ meeting_form.meeting_start_time }}</label>
+        <label class="field"><span>{{ meeting_form.meeting_end_time.label }}</span>{{ meeting_form.meeting_end_time }}</label>
+        <label class="field topic-description-field"><span>{{ meeting_form.agenda.label }}</span>{{ meeting_form.agenda }}</label>
+      </div>
+      <div class="form-actions"><button class="button primary" type="submit">↗ Proposer le créneau</button></div>
+    </form>
+    {% else %}<p class="empty-state">Aucun groupe avec tuteur n’est encore prêt à proposer une rencontre.</p>{% endif %}
+
+    <div class="meeting-list-divider"><p class="eyebrow">CONTACTS DU GROUPE</p></div>
+    <div class="role-list student-contact-list">
+      {% for group in groups %}<div class="role-row"><span class="action-icon">♙</span><div><strong>{{ group }}</strong>{% if group.followed_tutor %}<small>Tuteur : {{ group.followed_tutor.get_full_name|default:group.followed_tutor.username }}{% if group.followed_tutor.email %} · {{ group.followed_tutor.email }}{% endif %}</small>{% else %}<small>Aucun tuteur affecté</small>{% endif %}</div></div>{% endfor %}
+    </div>
+    <div class="meeting-list-divider"><p class="eyebrow">RÉUNIONS DU GROUPE</p></div>
+    {% if meetings %}<div class="role-list">{% for meeting in meetings %}<div class="role-row"><span class="action-icon">▣</span><div><strong>{{ meeting.group }} · {% if meeting.definition %}{{ meeting.definition.title }}{% else %}Réunion supplémentaire{% endif %}</strong><small>Proposé le {{ meeting.proposed_start|date:"d/m/Y à H:i" }} – {{ meeting.proposed_end|date:"H:i" }} · {{ meeting.get_status_display }}</small>{% if meeting.missing_required_deliverables %}<div class="required-deliverables-notice"><strong>Livrable(s) obligatoire(s) pour cette réunion</strong><p>Le tuteur ne pourra pas valider le compte rendu tant que ces documents n’auront pas été déposés puis acceptés.</p><ul>{% for definition in meeting.missing_required_deliverables %}<li><strong>{{ definition.title }}</strong>{% if definition.due_at %} · échéance {{ definition.due_at|date:"d/m/Y à H:i" }}{% endif %}{% if definition.latest_submission %} · état : {{ definition.latest_submission.get_status_display }}{% else %} · aucun dépôt{% endif %}</li>{% endfor %}</ul></div>{% endif %}{% if meeting.status == "ALTERNATIVE_PROPOSED" and meeting.confirmed_start %}<small class="alternative-slot">Alternative du tuteur : {{ meeting.confirmed_start|date:"d/m/Y à H:i" }} – {{ meeting.confirmed_end|date:"H:i" }}</small>{% endif %}{% if meeting.status == "ALTERNATIVE_PROPOSED" %}<div class="meeting-actions"><form method="post" action="{% url 'student-meeting-action' meeting.id %}" class="inline-actions">{% csrf_token %}<input type="hidden" name="return_to" value="tracking"><button class="button small primary" name="action" value="accept_alternative" type="submit">✓ Accepter le créneau du tuteur</button></form><form method="post" action="{% url 'student-meeting-action' meeting.id %}" class="inline-actions alternative-form">{% csrf_token %}<input type="hidden" name="return_to" value="tracking"><label>Date proposée<input type="date" name="student_date" required></label><label>Début<input type="time" name="student_start_time" required></label><label>Fin<input type="time" name="student_end_time" required></label><button class="button small alternative-button" name="action" value="propose_new" type="submit">↔ Proposer un autre créneau</button></form></div>{% endif %}</div></div>{% endfor %}</div>{% else %}<p class="empty-state">Aucune réunion n’est encore planifiée pour votre groupe.</p>{% endif %}
+  </section>
+
+  <section class="panel document-tracking-panel">
+    <div class="panel-heading"><div><p class="eyebrow">DOCUMENTS</p><h2>Déposer un document pour le suivi</h2></div></div>
+    <p class="muted">Le dépôt est facultatif. Il peut s’agir d’un fichier ou d’un lien externe associé au suivi du projet. Sélectionnez « Autre » pour déposer un document libre imprévu dans le guide.</p>
+    {% if deliverable_form.group.field.queryset %}
+    <form method="post" enctype="multipart/form-data" action="{% url 'student-action' %}" class="student-form">
+      {% csrf_token %}<input type="hidden" name="action" value="submit_deliverable"><input type="hidden" name="return_to" value="tracking">
+      <div class="settings-grid">
+        <label class="field"><span>{{ deliverable_form.group.label }}</span>{{ deliverable_form.group }}</label>
+        <label class="field"><span>{{ deliverable_form.definition.label }}</span>{{ deliverable_form.definition }}</label>
+        <label class="field"><span>{{ deliverable_form.file.label }}</span>{{ deliverable_form.file }}</label>
+        <label class="field"><span>{{ deliverable_form.external_url.label }}</span>{{ deliverable_form.external_url }}</label>
+        <label class="field topic-description-field"><span>{{ deliverable_form.comments.label }}</span>{{ deliverable_form.comments }}</label>
+      </div>
+      <div class="form-actions"><button class="button primary" type="submit">↑ Déposer le document</button></div>
+    </form>
+    {% else %}<p class="empty-state">Aucun document n’est défini pour vos campagnes.</p>{% endif %}
+    {% if submissions %}<div class="role-list tracking-submissions">{% for submission in submissions %}<div class="role-row" id="submission-{{ submission.pk }}"><span class="action-icon">□</span><div><strong>{{ submission.definition.title }} · {{ submission.group }}</strong><small>Version {{ submission.version }} · {{ submission.get_status_display }}{% if submission.submitted_at %} · déposé le {{ submission.submitted_at|date:"d/m/Y à H:i" }}{% endif %}</small></div></div>{% endfor %}</div>{% endif %}
+  </section>
+  </section>
+
+  {% if meetings %}
+  <section class="panel panel-wide meeting-report-panel">
+    <div class="panel-heading"><div><p class="eyebrow">COMPTES RENDUS</p><h2>Suivi des rencontres</h2></div></div>
+    <div class="role-list meeting-report-list">
+    {% for meeting in meetings %}
+      {% if meeting.status == "ACCEPTED" or meeting.status == "REPORT_TO_CORRECT" or meeting.status == "REPORT_SUBMITTED" or meeting.status == "VALIDATED" %}
+      <div class="tracking-report-card">
+        <div class="student-group-heading"><div><strong>{{ meeting.group }} · {% if meeting.definition %}{{ meeting.definition.title }}{% else %}Réunion supplémentaire{% endif %}</strong><small>{{ meeting.confirmed_start|date:"d/m/Y à H:i" }} – {{ meeting.confirmed_end|date:"H:i" }} · {{ meeting.get_status_display }}</small></div></div>{% if meeting.missing_required_deliverables %}<div class="required-deliverables-notice"><strong>Attention : livrable obligatoire attendu</strong><p>Le compte rendu restera en attente de validation tant que les livrables suivants ne seront pas acceptés par le tuteur :</p><ul>{% for definition in meeting.missing_required_deliverables %}<li>{{ definition.title }}{% if definition.due_at %} · échéance {{ definition.due_at|date:"d/m/Y à H:i" }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+        {% if meeting.status == "REPORT_TO_CORRECT" %}<div class="report-correction-note"><strong>Correction demandée par le pilote</strong><p>{{ meeting.pilot_review_notes }}</p></div>{% endif %}
+        {% if meeting.status == "ACCEPTED" or meeting.status == "REPORT_TO_CORRECT" %}
+        <form method="post" action="{% url 'student-action' %}" class="student-form compact-report-form">
+          {% csrf_token %}<input type="hidden" name="action" value="submit_meeting_report"><input type="hidden" name="return_to" value="tracking"><input type="hidden" name="meeting_id" value="{{ meeting.id }}">
+          <div class="settings-grid"><label class="field"><span>Travaux réalisés</span><textarea name="work_completed" rows="4">{{ meeting.work_completed }}</textarea></label><label class="field"><span>Difficultés rencontrées</span><textarea name="difficulties" rows="4">{{ meeting.difficulties }}</textarea></label><label class="field"><span>Décisions prises</span><textarea name="decisions" rows="4">{{ meeting.decisions }}</textarea></label><label class="field"><span>Prochaines actions</span><textarea name="next_actions" rows="4">{{ meeting.next_actions }}</textarea></label><label class="field full-field"><span>Documents associés</span><textarea name="documents" rows="3">{{ meeting.documents }}</textarea></label></div>
+          <div class="form-actions"><button class="button primary" type="submit">Transmettre le compte rendu</button></div>
+        </form>
+        {% else %}<div class="report-summary"><p><strong>Travaux réalisés :</strong> {{ meeting.work_completed|default:"Non renseigné" }}</p><p><strong>Difficultés :</strong> {{ meeting.difficulties|default:"Aucune" }}</p><p><strong>Décisions :</strong> {{ meeting.decisions|default:"Non renseignées" }}</p><p><strong>Prochaines actions :</strong> {{ meeting.next_actions|default:"Non renseignées" }}</p></div>{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% if messages %}
+<div class="flash-stack" role="status" aria-live="polite">
+  {% for message in messages %}
+  <div class="flash-message flash-{{ message.tags|default:'info' }}">
+    <span>{{ message }}</span>
+    <button type="button" class="flash-close" aria-label="Fermer">×</button>
+  </div>
+  {% endfor %}
+</div>
+<script>
+  (function () {
+    const stack = document.querySelector('.flash-stack');
+    if (!stack) return;
+    const items = Array.from(stack.querySelectorAll('.flash-message'));
+    items.slice(0, -1).forEach((item) => item.remove());
+    stack.querySelectorAll('.flash-close').forEach((button) => {
+      button.addEventListener('click', () => stack.remove());
+    });
+  })();
+</script>
+{% endif %}

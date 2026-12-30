@@ -1,0 +1,110 @@
+<aside class="pilot-sidebar">
+  <div class="brand">{% include "projects/_brand.html" %}</div>
+
+  {% if sidebar_role == "platform" %}
+    <p class="sidebar-label">Administration plateforme</p>
+    <nav class="side-nav" aria-label="Navigation de l’administration plateforme">
+      <a class="side-link{% if sidebar_active == 'platform-dashboard' %} active{% endif %}" href="{% url 'platform-dashboard' %}" title="Tableau de bord plateforme"><span class="icon">⌂</span><span>Tableau de bord</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-campaigns' %} active{% endif %}" href="{% url 'pilot-campaigns' %}" title="Gérer les campagnes"><span class="icon">▦</span><span>Campagnes</span></a>
+      <a class="side-link{% if sidebar_active == 'platform-pilots' %} active{% endif %}" href="{% url 'platform-pilots' %}" title="Pilotes et affectations"><span class="icon">♙</span><span>Pilotes et affectations</span></a>
+      <a class="side-link{% if sidebar_active == 'platform-assistants' %} active{% endif %}" href="{% url 'platform-assistants' %}" title="Assistants et affectations"><span class="icon">♧</span><span>Assistants et affectations</span></a>
+      {% if is_root %}
+        <a class="side-link{% if sidebar_active == 'application-settings' %} active{% endif %}" href="{% url 'application-settings' %}" title="Paramètres globaux"><span class="icon">⚙</span><span>Paramètres globaux</span></a>
+        <a class="side-link{% if sidebar_active == 'platform-backups' %} active{% endif %}" href="{% url 'platform-backups' %}" title="Sauvegardes et restaurations"><span class="icon">▣</span><span>Sauvegardes et restaurations</span></a>
+      {% endif %}
+    </nav>
+  {% elif sidebar_role == "campaign" %}
+    <p class="sidebar-label">{% if is_platform_admin %}Administration plateforme{% else %}Pilotage{% endif %}</p>
+    <nav class="side-nav" aria-label="Navigation des campagnes">
+      {% if is_platform_admin %}
+        <a class="side-link{% if sidebar_active == 'platform-dashboard' %} active{% endif %}" href="{% url 'platform-dashboard' %}" title="Tableau de bord plateforme"><span class="icon">⌂</span><span>Tableau de bord</span></a>
+        <a class="side-link{% if sidebar_active == 'pilot-campaigns' %} active{% endif %}" href="{% url 'pilot-campaigns' %}" title="Gérer les campagnes"><span class="icon">▦</span><span>Campagnes</span></a>
+        <a class="side-link" href="{% url 'platform-pilots' %}" title="Pilotes et affectations"><span class="icon">♙</span><span>Pilotes et affectations</span></a>
+        <a class="side-link" href="{% url 'platform-assistants' %}" title="Assistants et affectations"><span class="icon">♧</span><span>Assistants et affectations</span></a>
+        {% if is_root %}<a class="side-link" href="{% url 'application-settings' %}" title="Paramètres globaux"><span class="icon">⚙</span><span>Paramètres globaux</span></a><a class="side-link" href="{% url 'platform-backups' %}" title="Sauvegardes"><span class="icon">▣</span><span>Sauvegardes</span></a>{% endif %}
+      {% else %}
+        <a class="side-link{% if sidebar_active == 'pilot-dashboard' %} active{% endif %}" href="{% url 'pilot-dashboard' %}" title="Tableau de bord pilote"><span class="icon">⌂</span><span>Tableau de bord</span></a>
+        <a class="side-link{% if sidebar_active == 'pilot-campaigns' %} active{% endif %}" href="{% url 'pilot-campaigns' %}" title="Campagnes"><span class="icon">▦</span><span>Campagnes</span></a>
+      {% endif %}
+    </nav>
+  {% elif sidebar_role == "pilot" %}
+    <p class="sidebar-label">Espace pilote</p>
+    <nav class="side-nav" aria-label="Navigation du pilote">
+      <a class="side-link{% if sidebar_active == 'pilot-dashboard' %} active{% endif %}" href="{% url 'pilot-dashboard' %}" title="Tableau de bord pilote"><span class="icon">⌂</span><span>Tableau de bord</span></a>
+      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      {% if is_tutor %}<a class="side-link" href="{% url 'tutor-workspace' %}" title="Espace tuteur"><span class="icon">◎</span><span>Espace tuteur</span></a>{% endif %}
+      {% if is_jury_member %}<a class="side-link" href="{% url 'jury-workspace' %}" title="Espace membre de jury"><span class="icon">▣</span><span>Espace jury</span></a>{% endif %}
+      {% if is_student %}<a class="side-link" href="{% url 'student-workspace' %}" title="Espace étudiant"><span class="icon">◎</span><span>Espace étudiant</span></a>{% endif %}
+      {% if is_assistant %}<a class="side-link" href="{% url 'assistant-workspace' %}" title="Espace assistant(e)"><span class="icon">▤</span><span>Espace assistant(e)</span></a>{% endif %}
+      <a class="side-link{% if sidebar_active == 'pilot-campaigns' %} active{% endif %}" href="{% url 'pilot-campaigns' %}" title="Campagnes"><span class="icon">▦</span><span>Campagnes</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-users' %} active{% endif %}" href="{% url 'pilot-memberships' %}" title="Utilisateurs et inscriptions"><span class="icon">♙</span><span>Utilisateurs et inscriptions</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-groups' %} active{% endif %}" href="{% url 'pilot-group-overview' %}" title="Suivi des groupes"><span class="icon">◎</span><span>Suivi des groupes</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-topics' %} active{% endif %}" href="{% url 'pilot-topics' %}" title="Sujets et affectations"><span class="icon">◇</span><span>Sujets et affectations</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-tutor-assignments' %} active{% endif %}" href="{% url 'pilot-tutor-assignments' %}" title="Tuteurs affectés"><span class="icon">♧</span><span>Tuteurs affectés</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-meetings' %} active{% endif %}" href="{% url 'pilot-meeting-tracking' %}" title="Suivi des réunions"><span class="icon">◷</span><span>Suivi des réunions</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-deliverables' %} active{% endif %}" href="{% url 'pilot-deliverables' %}" title="Livrables déposés"><span class="icon">□</span><span>Livrables déposés</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-defenses' %} active{% endif %}" href="{% url 'pilot-defenses' %}" title="Soutenances et jurys"><span class="icon">◫</span><span>Soutenances et jurys</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-defense-planning' %} active{% endif %}" href="{% url 'pilot-defense-planning' %}" title="Proposer un planning"><span class="icon">＋</span><span>Proposer un planning</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-evaluations' %} active{% endif %}" href="{% url 'pilot-evaluations' %}" title="Évaluations"><span class="icon">★</span><span>Évaluations</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-post-defense' %} active{% endif %}" href="{% url 'pilot-post-defense' %}" title="Clôture après-soutenance"><span class="icon">✓</span><span>Clôture après-soutenance</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-documents' %} active{% endif %}" href="{% url 'pilot-documents' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
+      <a class="side-link{% if sidebar_active == 'pilot-document-read-confirmations' %} active{% endif %}" href="{% url 'pilot-document-read-confirmations' %}" title="Suivi des lectures"><span class="icon">✓</span><span>Suivi des lectures</span></a>
+      <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+    </nav>
+  {% elif sidebar_role == "student" %}
+    <p class="sidebar-label">Espace étudiant</p>
+    <nav class="side-nav" aria-label="Navigation de l’étudiant">
+      <a class="side-link{% if sidebar_active == 'student-workspace' %} active{% endif %}" href="{% url 'student-workspace' %}" title="Mon groupe"><span class="icon">◎</span><span>Mon groupe</span></a>
+      <a class="side-link{% if sidebar_active == 'student-tracking' %} active{% endif %}" href="{% url 'student-tracking' %}" title="Suivi des réunions"><span class="icon">◷</span><span>Suivi des réunions</span></a>
+      <a class="side-link{% if sidebar_active == 'student-results' %} active{% endif %}" href="{% url 'student-results' %}" title="Résultats"><span class="icon">✓</span><span>Résultats</span></a>
+      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      <a class="side-link{% if sidebar_active == 'campaign-calendar' %} active{% endif %}" href="{% url 'campaign-calendar' %}" title="Calendrier de campagne"><span class="icon">▦</span><span>Calendrier</span></a>
+      <a class="side-link{% if sidebar_active == 'documents-library' %} active{% endif %}" href="{% url 'documents-library' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
+      <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+    </nav>
+  {% elif sidebar_role == "tutor" %}
+    <p class="sidebar-label">Espace tuteur</p>
+    <nav class="side-nav" aria-label="Navigation du tuteur">
+      <a class="side-link{% if sidebar_active == 'tutor-workspace' %} active{% endif %}" href="{% url 'tutor-workspace' %}" title="Mon suivi"><span class="icon">◎</span><span>Mon suivi</span></a>
+      <a class="side-link{% if sidebar_active == 'tutor-tracking' %} active{% endif %}" href="{% url 'tutor-tracking' %}" title="Suivi des réunions"><span class="icon">◷</span><span>Suivi des réunions</span></a>
+      {% if is_jury_member %}<a class="side-link" href="{% url 'jury-workspace' %}" title="Espace membre de jury"><span class="icon">▣</span><span>Espace jury</span></a>{% endif %}
+      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      <a class="side-link{% if sidebar_active == 'campaign-calendar' %} active{% endif %}" href="{% url 'campaign-calendar' %}" title="Calendrier de campagne"><span class="icon">▦</span><span>Calendrier</span></a>
+      <a class="side-link{% if sidebar_active == 'documents-library' %} active{% endif %}" href="{% url 'documents-library' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
+      <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+    </nav>
+  {% elif sidebar_role == "jury" %}
+    <p class="sidebar-label">Espace jury</p>
+    <nav class="side-nav" aria-label="Navigation du jury">
+      <a class="side-link{% if sidebar_active == 'jury-workspace' %} active{% endif %}" href="{% url 'jury-workspace' %}" title="Mes soutenances"><span class="icon">▣</span><span>Mes soutenances</span></a>
+      {% if is_tutor %}<a class="side-link" href="{% url 'tutor-workspace' %}" title="Espace tuteur"><span class="icon">◎</span><span>Espace tuteur</span></a>{% endif %}
+      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      <a class="side-link{% if sidebar_active == 'campaign-calendar' %} active{% endif %}" href="{% url 'campaign-calendar' %}" title="Calendrier de campagne"><span class="icon">▦</span><span>Calendrier</span></a>
+      <a class="side-link{% if sidebar_active == 'documents-library' %} active{% endif %}" href="{% url 'documents-library' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
+      <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+    </nav>
+  {% elif sidebar_role == "assistant" %}
+    <p class="sidebar-label">Espace assistant(e)</p>
+    <nav class="side-nav" aria-label="Navigation de l’assistant(e)">
+      <a class="side-link{% if sidebar_active == 'assistant-workspace' %} active{% endif %}" href="{% url 'assistant-workspace' %}" title="Consultation administrative"><span class="icon">▤</span><span>Consultation</span></a>
+      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      <a class="side-link{% if sidebar_active == 'campaign-calendar' %} active{% endif %}" href="{% url 'campaign-calendar' %}" title="Calendrier de campagne"><span class="icon">▦</span><span>Calendrier</span></a>
+      <a class="side-link{% if sidebar_active == 'documents-library' %} active{% endif %}" href="{% url 'documents-library' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
+      <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+    </nav>
+  {% else %}
+    <p class="sidebar-label">Mon espace</p>
+    <nav class="side-nav" aria-label="Navigation personnelle">
+      <a class="side-link{% if sidebar_active == 'personal-dashboard' %} active{% endif %}" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      {% if is_platform_admin %}<a class="side-link" href="{% url 'platform-dashboard' %}" title="Tableau de bord plateforme"><span class="icon">⌂</span><span>Plateforme</span></a>{% endif %}
+      {% if is_pilot %}<a class="side-link" href="{% url 'pilot-dashboard' %}" title="Tableau de bord pilote"><span class="icon">⌂</span><span>Espace pilote</span></a>{% endif %}
+      {% if is_student %}<a class="side-link" href="{% url 'student-workspace' %}" title="Espace étudiant"><span class="icon">◎</span><span>Espace étudiant</span></a>{% endif %}
+      {% if is_tutor %}<a class="side-link" href="{% url 'tutor-workspace' %}" title="Espace tuteur"><span class="icon">◎</span><span>Espace tuteur</span></a>{% endif %}
+      {% if is_jury_member %}<a class="side-link" href="{% url 'jury-workspace' %}" title="Espace membre de jury"><span class="icon">▣</span><span>Espace jury</span></a>{% endif %}
+      {% if is_assistant %}<a class="side-link" href="{% url 'assistant-workspace' %}" title="Espace assistant(e)"><span class="icon">▤</span><span>Espace assistant(e)</span></a>{% endif %}
+      <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+      <a class="side-link{% if sidebar_active == 'documents-library' %} active{% endif %}" href="{% url 'documents-library' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
+      <a class="side-link{% if sidebar_active == 'campaign-calendar' %} active{% endif %}" href="{% url 'campaign-calendar' %}" title="Calendrier de campagne"><span class="icon">▦</span><span>Calendrier</span></a>
+    </nav>
+  {% endif %}
+</aside>

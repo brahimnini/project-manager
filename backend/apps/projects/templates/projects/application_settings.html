@@ -1,0 +1,7 @@
+{% load static %}
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Paramètres de l'application</title><link rel="stylesheet" href="{% static 'projects/pilot.css' %}"></head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}{% include "projects/_sidebar.html" with sidebar_role="platform" sidebar_active="application-settings" %}
+<main class="pilot-main"><header class="topbar"><div><p class="eyebrow">ADMINISTRATION DE PLATEFORME</p><h1>Paramètres de l’application</h1><p class="muted">Réglages communs à toutes les campagnes.</p></div>{% include "projects/_user_menu.html" %}</header>
+<form method="post" enctype="multipart/form-data" class="settings-form panel">{% csrf_token %}<div class="panel-heading"><div><p class="eyebrow">IDENTITÉ ET COMMUNICATION</p><h2>Configuration générale</h2></div></div>{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="settings-grid">{% for field in form %}<label class="field"><span>{{ field.label }}</span>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endfor %}</div><div class="form-actions"><a class="button secondary" href="/pilot/">Annuler</a><button class="button primary" type="submit"><span>✓</span> Enregistrer les paramètres</button></div></form></main></body></html>

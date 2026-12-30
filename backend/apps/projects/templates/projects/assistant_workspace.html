@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Espace assistant(e) | {{ platform_name }}</title><link rel="stylesheet" href="{% static 'projects/pilot.css' %}"><script src="{% static 'projects/notifications.js' %}" defer></script></head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="assistant" sidebar_active="assistant-workspace" %}
+  <main class="pilot-main">
+    <header class="topbar"><div><p class="eyebrow">CONSULTATION ADMINISTRATIVE</p><h1>Espace assistant(e)</h1><p class="muted">Consultez les campagnes qui vous sont affectées, leurs groupes, plannings et résultats publiés.</p></div><a class="button secondary" href="/my-space/">← Mon espace personnel</a>{% include "projects/_user_menu.html" %}</header>
+    {% include "projects/_campaign_scope_filter.html" %}
+    <section class="metric-summary"><article class="metric-card"><span class="metric-icon">▦</span><div><small>Campagnes affectées</small><strong>{{ campaigns|length }}</strong></div></article><article class="metric-card"><span class="metric-icon">◎</span><div><small>Groupes</small><strong>{{ groups|length }}</strong></div></article><article class="metric-card"><span class="metric-icon">▣</span><div><small>Prochaines soutenances</small><strong>{{ sessions|length }}</strong></div></article></section>
+    <section class="content-grid">
+      <article class="panel panel-main"><div class="panel-heading"><div><p class="eyebrow">CAMPAGNES AFFECTÉES</p><h2>Mon périmètre</h2></div></div><div class="role-list">{% for membership in memberships %}<div class="role-row"><span class="status active">Assistant(e)</span><div><strong>{{ membership.campaign.name }}</strong><small>{{ membership.campaign.programme }} · {{ membership.campaign.academic_year }} · {{ membership.campaign.promotion }}</small></div></div>{% empty %}<p class="muted">Aucune campagne affectée.</p>{% endfor %}</div></article>
+      <article class="panel"><div class="panel-heading"><div><p class="eyebrow">PLANNING</p><h2>Prochaines soutenances</h2></div></div><div class="assistant-planning-scroll"><div class="agenda-list">{% for session in sessions %}<div class="agenda-item"><time>{{ session.starts_at|date:"d/m" }}<b>{{ session.starts_at|date:"H:i" }}</b></time><div><strong>{{ session.group }}</strong><span>{{ session.room|default:"Distanciel" }}</span></div></div>{% empty %}<p class="empty-state">Aucune soutenance programmée.</p>{% endfor %}</div></div></article>
+      <article class="panel panel-wide assistant-results-panel">
+        <div class="panel-heading"><div><p class="eyebrow">RÉSULTATS PUBLIÉS</p><h2>Notes détaillées des soutenances</h2></div></div>
+        <p class="form-note">Consultation en lecture seule des notes finales par étudiant et des ajustements éventuels.</p>
+        <div class="assistant-results-scroll">
+          {% for evaluation in published_evaluations %}
+          <div class="assistant-evaluation">
+            <div class="assistant-evaluation-heading"><div><strong>{{ evaluation.group }}</strong><small>{{ evaluation.group.campaign.name }} · publiée le {{ evaluation.published_at|date:"d/m/Y" }}</small></div><span class="status active">{{ evaluation.collective_grade|floatformat:2 }} / 20</span></div>
+            <div class="role-list">
+              {% for result in evaluation.individual_results %}
+              <div class="role-row"><span class="action-icon">✓</span><div><strong>{{ result.student.get_full_name|default:result.student.username }}</strong><small>Sans ajustement : {{ evaluation.collective_grade|floatformat:2 }} / 20 · {% if result.adjustment %}Ajustement : {{ result.adjustment.adjustment|floatformat:2 }} · Note finale : {{ result.grade|floatformat:2 }} / 20{% else %}Note finale : {{ result.grade|floatformat:2 }} / 20 · Aucun ajustement{% endif %}</small>{% if result.adjustment and result.adjustment.justification %}<small>Justification : {{ result.adjustment.justification }}</small>{% endif %}</div></div>
+              {% empty %}<p class="muted">Aucun étudiant dans ce groupe.</p>
+              {% endfor %}
+            </div>
+          </div>
+          {% empty %}<p class="muted">Aucun résultat publié dans votre périmètre.</p>
+          {% endfor %}
+        </div>
+      </article>
+      {% if signed_evaluations %}
+      <article class="panel panel-wide evaluation-document-list-panel"><div class="panel-heading"><div><p class="eyebrow">FICHES SIGNÉES</p><h2>Documents d'évaluation signés</h2></div></div><p class="muted">Consultez les signatures électroniques et téléchargez chaque version disponible de la fiche.</p><div class="assistant-evaluation-list">{% for evaluation in signed_evaluations %}<section class="assistant-evaluation-card"><div class="assistant-evaluation-heading"><div><p class="eyebrow">GROUPE ÉVALUÉ</p><h3>{{ evaluation.group }}</h3><small>{{ evaluation.group.campaign.name }} · {{ evaluation.group.campaign.academic_year }}</small></div><span class="status active">Signée</span></div>{% if evaluation.electronic_signatures %}<div class="assistant-signature-summary"><strong>Signatures électroniques</strong><span>{% for signature in evaluation.electronic_signatures %}{{ signature.signer.get_full_name|default:signature.signer.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}<div class="assistant-evaluation-files"><p class="eyebrow">FICHES À TÉLÉCHARGER</p>{% for document in evaluation.signed_documents %}<div class="assistant-evaluation-file"><div><strong>PDF signé · version {{ document.version }}</strong><small>Déposé le {{ document.created_at|date:"d/m/Y à H:i" }}{% if document.uploaded_by %} par {{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}{% endif %}</small></div><a class="button small secondary" href="{% url 'evaluation-document-download' document.id %}">↧ Télécharger</a></div>{% empty %}{% for document in evaluation.generated_documents %}<div class="assistant-evaluation-file"><div><strong>PDF généré · version {{ document.version }}</strong><small>Généré le {{ document.created_at|date:"d/m/Y à H:i" }}</small></div><a class="button small secondary" href="{% url 'evaluation-document-download' document.id %}">↧ Télécharger</a></div>{% empty %}<p class="empty-state">Aucun PDF n’est encore disponible.</p>{% endfor %}{% endfor %}</div></section>{% endfor %}</div></article>
+      {% endif %}
+      {% if historical_campaigns or historical_groups or historical_sessions %}<details class="panel panel-wide campaign-history"><summary>Campagnes précédentes</summary><p class="muted">Les données historiques sont conservées et accessibles sur demande.</p>{% for campaign in historical_campaigns %}<div class="role-row"><span class="status archived">Historique</span><div><strong>{{ campaign.name }}</strong><small>{{ campaign.programme }} · {{ campaign.academic_year }} · {{ campaign.promotion }}</small></div></div>{% endfor %}<p class="form-note">{{ historical_groups|length }} groupe{{ historical_groups|length|pluralize }} · {{ historical_sessions|length }} soutenance{{ historical_sessions|length|pluralize }} · {{ historical_published_evaluations }} résultat{{ historical_published_evaluations|pluralize }} publié{{ historical_published_evaluations|pluralize }}</p></details>{% endif %}
+    </section>
+  </main>
+</body>
+</html>

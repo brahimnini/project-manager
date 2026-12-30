@@ -1,0 +1,50 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Espace membre de jury | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}"><script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="jury" sidebar_active="jury-workspace" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ÉVALUATION DES SOUTENANCES</p>
+        <h1>Espace membre de jury</h1>
+        <p class="muted">Consultez les soutenances et les fiches d’évaluation de votre périmètre.</p>
+      </div>
+      <a class="button secondary" href="/my-space/">← Mon espace personnel</a>
+    {% include "projects/_user_menu.html" %}</header>
+    {% include "projects/_campaign_scope_filter.html" %}
+
+    <section class="metric-summary">
+      <article class="metric-card"><span class="metric-icon">▣</span><div><small>Soutenances affectées</small><strong>{{ sessions|length }}</strong></div></article>
+      <article class="metric-card"><span class="metric-icon">□</span><div><small>Évaluations à traiter</small><strong>{{ pending_evaluations }}</strong></div></article>
+      <article class="metric-card"><span class="metric-icon">✓</span><div><small>Campagnes</small><strong>{{ memberships|length }}</strong></div></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel panel-main">
+        <div class="panel-heading"><div><p class="eyebrow">PLANNING ET ÉVALUATIONS</p><h2>Mes soutenances et fiches</h2></div></div>
+        {% if sessions %}
+        <div class="role-list">{% for session in sessions %}<div class="role-row" id="session-{{ session.pk }}"><span class="action-icon">▣</span><div><strong>{{ session.group }}</strong><small>{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }} · {{ session.get_status_display }}{% if session.room %} · {{ session.room }}{% endif %}</small>
+              <small>Jury : {% for member in session.jury_members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if member.is_evaluation_responsible %} (responsable){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun membre désigné{% endfor %}</small>
+              {% if session.assigned_evaluation %}<small>Fiche : {{ session.assigned_evaluation.get_status_display }}</small>{% else %}<small>Fiche : non créée</small>{% endif %}
+              {% if session.assigned_evaluation and session.assigned_evaluation.status == "VALIDATED" %}<a class="button small secondary" href="{% url 'jury-evaluation' session.id %}">Consulter la fiche</a>{% elif session.is_evaluation_responsible %}{% if session.assigned_evaluation %}<a class="button small secondary" href="{% url 'jury-evaluation' session.id %}">Ouvrir la fiche</a>{% else %}<a class="button small primary" href="{% url 'jury-evaluation' session.id %}">✎ Créer la fiche</a>{% endif %}{% elif session.assigned_evaluation %}<a class="button small secondary" href="{% url 'jury-evaluation' session.id %}">Consulter la fiche</a>{% else %}<span class="status neutral">En attente de création</span>{% endif %}</div></div>{% endfor %}</div>
+        {% else %}<p class="muted">Aucune soutenance ne vous est affectée.</p>{% endif %}
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">CAMPAGNES</p><h2>Mon périmètre</h2></div></div>
+        <div class="role-list">{% for membership in memberships %}<div class="role-row"><span class="status active">{{ membership.get_role_display }}</span><div><strong>{{ membership.campaign.name }}</strong><small>{{ membership.campaign.programme }} · {{ membership.campaign.promotion }}</small></div></div>{% endfor %}</div>
+      </article>
+
+      {% if historical_sessions or historical_memberships %}<details class="panel panel-wide campaign-history"><summary>Campagnes et soutenances précédentes</summary><p class="muted">Les soutenances historiques restent consultables ici, sans charger l’agenda courant.</p>{% for membership in historical_memberships %}<div class="role-row"><span class="status archived">Historique</span><div><strong>{{ membership.campaign.name }}</strong><small>{{ membership.campaign.programme }} · {{ membership.campaign.promotion }}</small></div></div>{% endfor %}<div class="role-list">{% for session in historical_sessions %}<div class="role-row"><span class="action-icon">▣</span><div><strong>{{ session.group }}</strong><small>{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }} · {{ session.get_status_display }}{% if session.room %} · {{ session.room }}{% endif %}</small>{% if session.assigned_evaluation %}<small>Fiche : {{ session.assigned_evaluation.get_status_display }}</small>{% endif %}</div></div>{% empty %}<p class="empty-state">Aucune soutenance historique.</p>{% endfor %}</div></details>{% endif %}
+    </section>
+  </main>
+</body>
+</html>

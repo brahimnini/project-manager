@@ -1,0 +1,71 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sujets et affectations | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-topics" %}
+  <main class="pilot-main">
+    {% include "projects/_messages.html" %}
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ESPACE PILOTE</p>
+        <h1>Sujets et affectations</h1>
+        <p class="muted">Consultez les propositions, réservations et affectations de vos campagnes.</p>
+      </div>
+      {% include "projects/_user_menu.html" %}
+    </header>
+    <section class="panel topic-filter-panel">
+      <form method="get" class="topic-filter-form">
+        <label class="field"><span>Campagne</span><select name="campaign" onchange="this.form.submit()">
+          <option value="">Toutes les campagnes</option>
+          {% for campaign in campaigns %}<option value="{{ campaign.id }}"{% if selected_campaign == campaign.id|stringformat:'s' %} selected{% endif %}>{{ campaign.name }} · {{ campaign.academic_year }}</option>{% endfor %}
+        </select></label>
+        <span class="topic-count">{{ topic_count }} sujet{{ topic_count|pluralize }} affiché{{ topic_count|pluralize }}</span>
+      </form>
+    </section>
+    <section class="panel panel-wide topic-review-panel">
+      <div class="panel-heading"><div><p class="eyebrow">SUIVI DES SUJETS</p><h2>Propositions et affectations</h2></div></div>
+      {% if topics %}
+      <div class="topic-review-list pilot-group-list-scroll">
+        {% for topic in topics %}
+        <article class="topic-review-item">
+          <div class="topic-review-heading">
+            <div>
+              <strong>{{ topic.title }}</strong>
+              <small>{{ topic.campaign.name }} · {{ topic.get_kind_display }} · {{ topic.get_status_display }}</small>
+              {% if topic.tutor_revision_pending %}<span class="revision-badge">↻ Modification du tuteur à relire{% if topic.tutor_revision_at %} le {{ topic.tutor_revision_at|date:"d/m/Y à H:i" }}{% endif %}</span>{% endif %}
+              {% if topic.student_revision_pending %}<span class="revision-badge student-revision-badge">↻ Nouvelle version étudiante à relire{% if topic.student_revision_at %} le {{ topic.student_revision_at|date:"d/m/Y à H:i" }}{% endif %}</span>{% endif %}
+            </div>
+            {% if topic.kind == 'TUTOR_CATALOG' %}<a class="button small secondary" href="{% url 'pilot-topic-detail' topic.id %}">Consulter</a>{% endif %}
+          </div>
+          <div class="topic-summary-grid">
+            <div><span class="summary-label">Groupe</span><strong>{% if topic.pilot_group %}{{ topic.pilot_group }}{% else %}Aucun groupe{% endif %}</strong></div>
+            <div><span class="summary-label">Tuteur</span><strong>{% if topic.tutor %}{{ topic.tutor.get_full_name|default:topic.tutor.username }}{% elif topic.requested_tutor %}Souhaité : {{ topic.requested_tutor.get_full_name|default:topic.requested_tutor.username }}{% else %}Non désigné{% endif %}</strong></div>
+            <div><span class="summary-label">Réservation</span><strong>{% if topic.pilot_reservations %}{{ topic.pilot_reservations.0.group }}{% else %}Aucune{% endif %}</strong></div>
+          </div>
+          <p class="topic-review-description">{{ topic.description|truncatewords:45 }}</p>
+          {% if topic.status == 'DRAFT' or topic.status == 'TO_CORRECT' %}
+          <form method="post" action="{% url 'pilot-topic-action' topic.id %}" class="topic-review-form">
+            {% csrf_token %}
+            {% if topic.kind == 'STUDENT_PROPOSAL' %}<label class="field"><span>Tuteur affecté</span><select name="tutor_id" required><option value="">Sélectionnez un tuteur</option>{% for tutor in topic.available_tutors %}<option value="{{ tutor.id }}"{% if topic.requested_tutor_id == tutor.id %} selected{% endif %}>{{ tutor.get_full_name|default:tutor.username }}</option>{% endfor %}</select></label>{% endif %}
+            <textarea name="review_notes" rows="2" placeholder="Remarque du pilote (obligatoire pour une correction ou un refus)"></textarea>
+            <div class="topic-review-actions">
+              <button class="button small primary" type="submit" name="action" value="validate">✓ {% if topic.kind == 'STUDENT_PROPOSAL' %}Valider et affecter{% else %}Valider le sujet{% endif %}</button>
+              <button class="button small warning" type="submit" name="action" value="request_correction">↩ Demander une correction</button>
+              <button class="button small danger" type="submit" name="action" value="refuse">× Refuser</button>
+            </div>
+          </form>
+          {% else %}<p class="form-note">Ce sujet a déjà été traité.</p>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty-state">Aucun sujet n’est enregistré dans cette sélection.</p>{% endif %}
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,63 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendrier de campagne | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+  <script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="personal" sidebar_active="campaign-calendar" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">AGENDA PÉDAGOGIQUE</p>
+        <h1>Calendrier de campagne</h1>
+        <p class="muted">Retrouvez les jalons, échéances, réunions, livrables et soutenances définis par le pilote.</p>
+      </div>
+      {% include "projects/_user_menu.html" %}
+    </header>
+
+    <section class="panel campaign-calendar-controls">
+      <form method="get">
+        <label class="field"><span>Campagne</span><select name="campaign" onchange="this.form.submit()">
+          {% for campaign in campaigns %}<option value="{{ campaign.id }}"{% if selected_campaign and campaign.id == selected_campaign.id %} selected{% endif %}>{{ campaign.name }} · {{ campaign.academic_year }} · {{ campaign.promotion }}</option>{% empty %}<option value="">Aucune campagne disponible</option>{% endfor %}
+        </select></label>
+        <noscript><button class="button primary" type="submit">Afficher le calendrier</button></noscript>
+      </form>
+    </section>
+
+    {% if selected_campaign %}
+    <section class="panel">
+      <div class="campaign-calendar-header">
+        <p class="eyebrow">CAMPAGNE SÉLECTIONNÉE</p>
+        <h2>{{ selected_campaign.name }}</h2>
+        <p class="muted">{{ selected_campaign.programme }} · {{ selected_campaign.promotion }} · {{ selected_campaign.academic_year }}</p>
+      </div>
+      {% if calendar_events %}
+      <div class="campaign-calendar-list">
+        {% for event in calendar_events %}
+        <article class="campaign-calendar-event">
+          <time class="campaign-calendar-date" datetime="{{ event.at|date:'c' }}">
+            <strong>{{ event.at|date:"d" }}</strong><span>{{ event.at|date:"M" }}</span><small>{{ event.at|date:"Y" }}</small>
+          </time>
+          <div class="campaign-calendar-content">
+            <span class="calendar-event-kind {{ event.kind }}">{{ event.kind_label }}</span>
+            <h3>{{ event.title }}</h3>
+            {% if event.detail %}<p>{{ event.detail }}</p>{% endif %}
+            <span class="campaign-calendar-time">{% if event.all_day %}Toute la journée{% else %}{{ event.at|date:"d/m/Y à H:i" }}{% endif %}</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}<div class="calendar-empty">Aucune échéance ou soutenance n’est encore définie pour cette campagne.</div>{% endif %}
+    </section>
+    {% else %}
+    <section class="panel calendar-empty">Aucune campagne ne vous est actuellement accessible.</section>
+    {% endif %}
+  </main>
+</body>
+</html>

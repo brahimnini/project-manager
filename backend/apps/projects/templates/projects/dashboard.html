@@ -1,0 +1,86 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon espace | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}"><script src="{% static 'projects/notifications.js' %}" defer></script>
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="personal" sidebar_active="personal-dashboard" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ESPACE PERSONNEL</p>
+        <h1>Bonjour {{ request.user.first_name|default:request.user.username }}</h1>
+        <p class="muted">Retrouvez ici les informations liées à vos rôles et à vos campagnes.</p>
+      </div>
+    {% include "projects/_user_menu.html" %}</header>
+
+    <section class="metric-summary">
+      <article class="metric-card"><span class="metric-icon">♟</span><div><small>Rôles actifs</small><strong>{{ memberships|length }}</strong></div></article>
+      <article class="metric-card"><span class="metric-icon">◎</span><div><small>{% if student_groups %}Mon groupe{% else %}Groupes suivis{% endif %}</small><strong>{{ group_count }}</strong></div></article>
+      <article class="metric-card"><span class="metric-icon">▣</span><div><small>{% if is_student %}Mes soutenances{% else %}Soutenances{% endif %}</small><strong>{{ defense_metric_sessions|length }}</strong></div></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel panel-main">
+        <div class="panel-heading"><div><p class="eyebrow">VOS CAMPAGNES</p><h2>Rôles et périmètre</h2></div></div>
+        {% if memberships %}
+        <div class="role-list">
+          {% for membership in memberships %}
+          <div class="role-row"><span class="status active">{{ membership.get_role_display }}</span><div><strong>{{ membership.campaign.name }}</strong><small>{{ membership.campaign.programme }} · {{ membership.campaign.academic_year }} · {{ membership.campaign.promotion }}</small></div></div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="muted">Aucun rôle de campagne ne vous est attribué.</p>{% endif %}
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">ACCÈS RAPIDES</p><h2>Actions</h2></div></div>
+        <div class="quick-links">
+          {% if is_student %}<a class="action-card" href="/student/"><span class="action-icon">◎</span><span><b>Espace étudiant</b><small>Mon groupe et mes réunions</small></span><span class="chevron">›</span></a>{% endif %}
+{% if is_student %}          <a class="action-card" href="/results/"><span class="action-icon">✓</span><span><b>Consulter les résultats</b><small>Notes publiées et évaluations</small></span><span class="chevron">›</span></a>{% endif %}
+          {% if is_tutor %}<a class="action-card" href="/tutor/"><span class="action-icon">◎</span><span><b>Espace tuteur</b><small>Groupes, réunions et livrables</small></span><span class="chevron">›</span></a>{% endif %}
+          {% if is_jury_member %}<a class="action-card" href="/jury/"><span class="action-icon">▣</span><span><b>Espace membre de jury</b><small>Soutenances et évaluations</small></span><span class="chevron">›</span></a>{% endif %}
+          {% if is_assistant %}<a class="action-card" href="/assistant/"><span class="action-icon">▤</span><span><b>Espace assistant(e)</b><small>Consultation administrative</small></span><span class="chevron">›</span></a>{% endif %}
+          <a class="action-card" href="/notifications/"><span class="action-icon">♢</span><span><b>Voir les notifications</b><small>Messages et informations importantes</small></span><span class="chevron">›</span></a>
+          <a class="action-card" href="/meetings/export.ics" onclick="alert('Il faut télécharger ce nouveau fichier puis le réimporter dans Outlook. Pour éviter les doublons, supprimez auparavant l’ancien calendrier importé ou ses anciens événements.')" title="Télécharger mes réunions"><span class="action-icon">↧</span><span><b>Exporter mes réunions</b><small>Calendrier ICS</small></span><span class="chevron">›</span></a>
+        </div>
+      </article>
+
+      {% if student_groups %}
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">ÉTUDIANT</p><h2>Mes groupes</h2></div></div>
+        <div class="role-list">{% for group in student_groups %}<div class="role-row"><span class="action-icon">◎</span><div><strong>{{ group }}</strong><small>{{ group.member_count }} membre{{ group.member_count|pluralize }} · {{ group.campaign.name }}</small></div></div>{% endfor %}</div>
+      </article>
+      {% endif %}
+
+      {% if tutor_groups %}
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">TUTEUR</p><h2>Groupes encadrés</h2></div></div>
+        <div class="role-list">{% for group in tutor_groups %}<div class="role-row"><span class="action-icon">◎</span><div><strong>{{ group }}</strong><small>{{ group.campaign.name }} · sujet et suivi</small></div></div>{% endfor %}</div>
+      </article>
+      {% endif %}
+
+
+      {% if is_assistant %}
+      <article class="panel panel-wide assistant-groups-panel">
+        <div class="panel-heading"><div><p class="eyebrow">GROUPES</p><h2>Listes des groupes et membres</h2></div></div>
+        <div class="assistant-groups-scroll"><div class="role-list">
+          {% for group in assistant_groups %}<div class="role-row"><span class="action-icon">◎</span><div><strong>{{ group }}</strong><small>{{ group.member_count }} membre{{ group.member_count|pluralize }} · {{ group.campaign.name }}</small><span>Membres : {% for membership in group.members.all %}{{ membership.user.get_full_name|default:membership.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun membre{% endfor %}</span><small>Tuteur : {% if group.assigned_tutor %}{{ group.assigned_tutor.get_full_name|default:group.assigned_tutor.username }}{% else %}Non désigné{% endif %}</small><small>Jury : {% for member in group.assigned_jury_members %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Non désigné{% endfor %}</small></div></div>{% empty %}<p class="muted">Aucun groupe dans votre périmètre.</p>{% endfor %}
+        </div></div>
+      </article>
+      {% endif %}
+
+      {% if jury_sessions %}
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">JURY</p><h2>Mes prochaines soutenances</h2></div></div>
+        <div class="role-list">{% for session in jury_sessions %}<div class="role-row"><span class="action-icon">▣</span><div><strong>{{ session.group }}</strong><small>{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }}{% if session.room %} · {{ session.room }}{% endif %}</small></div></div>{% endfor %}</div>
+      </article>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

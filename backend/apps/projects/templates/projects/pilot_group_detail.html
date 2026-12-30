@@ -1,0 +1,61 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ group }} | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-groups" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">FICHE DU GROUPE</p>
+        <h1>{{ group }}</h1>
+        <p class="muted">{{ group.campaign.name }} · {{ group.campaign.academic_year }} · {{ group.campaign.promotion }}</p>
+      </div>
+      <div class="top-actions"><a class="button secondary" href="{% url 'pilot-group-overview' %}">← Retour aux groupes</a>{% include "projects/_user_menu.html" %}</div>
+    </header>
+
+    <section class="metrics-grid" aria-label="État du groupe">
+      <article class="metric-card"><div class="metric-icon blue">♙</div><div><span>Membres</span><strong>{{ group.member_count }} / {{ group.campaign.max_group_size }}</strong><small>{% if group.is_complete %}Effectif minimal atteint{% else %}Effectif minimal non atteint{% endif %}</small></div></article>
+      <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Confirmation</span><strong>{{ group.members.all|length }}</strong><small>{% if group.finalized_at %}Groupe finalisé{% else %}Finalisation en attente{% endif %}</small></div></article>
+      <article class="metric-card"><div class="metric-icon violet">◇</div><div><span>Sujet</span><strong>{% if topic %}Oui{% else %}Non{% endif %}</strong><small>{% if topic %}{{ topic.get_status_display }}{% else %}Aucun sujet{% endif %}</small></div></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">COMPOSITION</p><h2>Membres du groupe</h2></div></div>
+        <div class="role-list">
+          {% for member in group.members.all %}
+          <div class="role-row"><span class="action-icon">♙</span><div><strong>{{ member.user.get_full_name|default:member.user.username }}</strong><small>{{ member.user.email|default:"Adresse e-mail non renseignée" }} · {% if member.confirmed %}Participation confirmée{% else %}Confirmation en attente{% endif %}</small></div></div>
+          {% empty %}<p class="empty-state">Aucun membre enregistré.</p>{% endfor %}
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">SUJET ET TUTEUR</p><h2>Projet suivi</h2></div></div>
+        {% if topic %}
+        <div class="role-list">
+          <div class="role-row"><span class="action-icon">◇</span><div><strong>{{ topic.title }}</strong><small>{{ topic.get_status_display }} · {% if topic.kind == "STUDENT_PROPOSAL" %}Proposition du groupe{% else %}Catalogue tuteur{% endif %}{% if reservation %} · Réservation active jusqu’au {{ reservation.expires_at|date:"d/m/Y à H:i" }}{% endif %}</small></div></div>
+        </div>
+        <div class="topic-detail-section"><p class="eyebrow">DESCRIPTION</p><div class="topic-description">{{ topic.description|linebreaksbr }}</div></div>
+        <div class="topic-detail-section"><p class="eyebrow">TUTEUR</p><div class="topic-description">{% if tutor %}{{ tutor.get_full_name|default:tutor.username }}{% else %}Aucun tuteur affecté{% endif %}</div></div>{% if reservation %}<div class="topic-detail-section"><p class="eyebrow">DÉCISION À PRENDRE</p><div class="topic-description">Le groupe a réservé ce sujet. La réservation n’est pas encore une affectation définitive.</div></div>{% endif %}
+        {% else %}<p class="empty-state">Aucun sujet n’est encore proposé ou attribué à ce groupe.</p>{% endif %}
+      </article>
+
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">ÉTAT ADMINISTRATIF</p><h2>Dates et suivi</h2></div></div>
+        <div class="role-list">
+          <div class="role-row"><span class="action-icon">◷</span><div><strong>Création du groupe</strong><small>Enregistré le {{ group.members.first.joined_at|date:"d/m/Y à H:i" }}</small></div></div>
+          <div class="role-row"><span class="action-icon">✓</span><div><strong>Finalisation</strong><small>{% if group.finalized_at %}Le {{ group.finalized_at|date:"d/m/Y à H:i" }}{% else %}En attente des confirmations{% endif %}</small></div></div>
+          <div class="role-row"><span class="action-icon">★</span><div><strong>Validation pédagogique du projet</strong><small>{% if pedagogical_validation_at %}Validée avec l’affectation du sujet, le {{ pedagogical_validation_at|date:"d/m/Y à H:i" }}{% else %}En attente : aucun sujet n’est encore affecté définitivement{% endif %}</small></div></div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

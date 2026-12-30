@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consultation de la fiche | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="jury" sidebar_active="jury-workspace" %}
+  <main class="pilot-main">
+    <header class="topbar"><div><p class="eyebrow">FICHE EN LECTURE SEULE</p><h1>{{ session.group }}</h1><p class="muted">{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }}{% if session.room %} · {{ session.room }}{% endif %}</p></div><a class="button secondary" href="/jury/">← Retour aux soutenances</a>{% include "projects/_user_menu.html" %}</header>
+    <section class="panel">
+      {% if evaluation %}
+      <div class="panel-heading"><div><p class="eyebrow">ÉVALUATION</p><h2>{{ evaluation.get_status_display }}</h2></div><span class="status neutral">Consultation</span></div>
+      <div class="readonly-evaluation"><div><span>Oral A</span><strong>{{ evaluation.oral_a|default:"—" }}</strong></div><div><span>Oral B</span><strong>{{ evaluation.oral_b|default:"—" }}</strong></div><div><span>Rapport A</span><strong>{{ evaluation.report_a|default:"—" }}</strong></div><div><span>Rapport B</span><strong>{{ evaluation.report_b|default:"—" }}</strong></div><div><span>Technique A</span><strong>{{ evaluation.technical_a|default:"—" }}</strong></div><div><span>Technique B</span><strong>{{ evaluation.technical_b|default:"—" }}</strong></div></div>
+      <div class="average-card readonly-average"><span>Moyenne collective</span><strong>{% if evaluation.collective_grade != None %}{{ evaluation.collective_grade|floatformat:2 }} / 20{% else %}—{% endif %}</strong><small>Calculée selon les pondérations de la campagne.</small></div><div class="formula-help"><strong>Pondérations utilisées</strong><p>Oral A : {{ session.group.campaign.oral_a_weight }} · Oral B : {{ session.group.campaign.oral_b_weight }} · Rapport A : {{ session.group.campaign.report_a_weight }} · Rapport B : {{ session.group.campaign.report_b_weight }}</p><p>Technique A : {{ session.group.campaign.technique_a_weight }} · Technique B : {{ session.group.campaign.technique_b_weight }}</p><p>Finale oral : {{ session.group.campaign.final_oral_weight }} · Finale rapport : {{ session.group.campaign.final_report_weight }} · Finale technique : {{ session.group.campaign.final_technical_weight }}</p><strong>Conformité confirmée : {% if evaluation.conformity_confirmed %}Oui{% else %}Non{% endif %}</strong></div>
+      {% if evaluation.comments %}<section class="evaluation-comments-box"><p class="eyebrow">COMMENTAIRES DU JURY</p><div class="evaluation-comments-content">{{ evaluation.comments|linebreaksbr }}</div></section>{% endif %}
+      {% else %}<p class="muted">La fiche n’a pas encore été créée par le responsable de l’évaluation.</p>{% endif %}
+      {% include "projects/_evaluation_documents.html" %}
+      <section class="adjustment-panel"><div class="panel-heading"><div><p class="eyebrow">AJUSTEMENTS INDIVIDUELS</p><h2>Notes finales par étudiant</h2></div></div>{% for row in adjustment_rows %}<div class="adjustment-row"><div><strong>{{ row.student.get_full_name|default:row.student.username }}</strong><small>Sans ajustement : {% if evaluation.collective_grade != None %}{{ evaluation.collective_grade|floatformat:2 }} / 20{% else %}—{% endif %} · Avec ajustement : {% if row.adjustment %}{{ row.adjustment.individual_grade|floatformat:2 }} / 20{% else %}{{ evaluation.collective_grade|floatformat:2 }} / 20{% endif %}</small>{% if row.adjustment and row.adjustment.justification %}<small>Justification : {{ row.adjustment.justification }}</small>{% endif %}</div></div>{% empty %}<p class="muted">Aucun ajustement individuel enregistré.</p>{% endfor %}</section>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% load static %}
+<div class="user-menu" data-user-menu>
+  <button class="user-menu-trigger" type="button" data-user-menu-toggle aria-expanded="false" aria-haspopup="true">
+    <span class="user-avatar" aria-hidden="true">{% if user.first_name or user.last_name %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% else %}{{ user.username|first|upper }}{% endif %}</span>
+    <span class="user-menu-copy"><strong>{% firstof user.get_full_name user.username %}</strong><small>@{{ user.username }}</small></span>
+    <span class="user-menu-chevron" aria-hidden="true">⌄</span>
+  </button>
+  <div class="user-menu-panel" data-user-menu-panel hidden>
+    <a href="/profile/"><span aria-hidden="true">♙</span><span>Mon profil</span></a>
+    <form method="post" action="/logout/" onsubmit="return confirm('Voulez-vous vraiment vous déconnecter ?');">
+      {% csrf_token %}<button type="submit" class="user-menu-logout"><span aria-hidden="true">↪</span><span>Se déconnecter</span></button>
+    </form>
+  </div>
+</div>
+<script src="{% static 'projects/user-menu.js' %}" defer></script>

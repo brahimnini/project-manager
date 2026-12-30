@@ -1,0 +1,64 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi des groupes | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell pilot-group-overview">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-groups" %}
+  <main class="pilot-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">SUIVI DES INSCRIPTIONS</p>
+        <h1>Groupes et étudiants</h1>
+        <p class="muted">Suivez les groupes finalisés, les groupes non finalisés ou en attente de traitement, et les étudiants qui n’ont pas encore rejoint de groupe.</p>
+      </div>
+      {% include "projects/_user_menu.html" %}
+    </header>
+
+    <form method="get" class="panel filter-panel">
+      <label class="field"><span>Campagne</span><select name="campaign"><option value="">Toutes mes campagnes</option>{% for campaign in campaigns %}<option value="{{ campaign.id }}" {% if selected_campaign_id == campaign.id|stringformat:"s" %}selected{% endif %}>{{ campaign.name }} · {{ campaign.academic_year }}</option>{% endfor %}</select></label>
+      <button class="button primary" type="submit">Filtrer</button>
+    </form>
+
+    <section class="metrics-grid" aria-label="Synthèse des groupes">
+      <article class="metric-card"><div class="metric-icon blue">◎</div><div><span>Groupes confirmés</span><strong>{{ finalized_groups|length }}</strong><small>Prêts ou avec sujet affecté</small></div></article>
+      <article class="metric-card"><div class="metric-icon amber">◷</div><div><span>À suivre / non finalisés</span><strong>{{ groups_in_progress|length }}</strong><small>Confirmation, réservation ou sujet à traiter</small></div></article>
+      <article class="metric-card"><div class="metric-icon violet">♙</div><div><span>Étudiants sans groupe</span><strong>{{ students_without_group|length }}</strong><small>À accompagner</small></div></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">GROUPES CONFIRMÉS</p><h2>Groupes créés et confirmés</h2></div></div>
+        <div class="role-list pilot-group-list-scroll">
+          {% for group in finalized_groups %}
+          <div class="role-row{% if not group.has_project %} needs-topic-row{% endif %}"><span class="action-icon">✓</span><div><strong>{{ group }}</strong><small>{{ group.campaign.name }} · {{ group.member_total }} / {{ group.campaign.max_group_size }} membre(s) · Finalisé le {{ group.finalized_at|date:"d/m/Y à H:i" }}</small><small>Membres : {% for member in group.members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</small><small>Sujet : {% for assignment in group.topic_assignments.all %}{{ assignment.topic.title }}{% if assignment.topic.tutor %} · Tuteur : {{ assignment.topic.tutor.get_full_name|default:assignment.topic.tutor.username }}{% endif %}{% empty %}{% for topic in group.proposed_topics.all %}{{ topic.title }}{% if topic.tutor %} · Tuteur : {{ topic.tutor.get_full_name|default:topic.tutor.username }}{% endif %}{% empty %}Aucun sujet — choix à faire{% endfor %}{% endfor %}</small></div>{% if not group.has_project %}<span class="status needs-topic-status">Sujet à définir</span>{% endif %}<a class="button small secondary" href="{% url 'pilot-group-detail' group.id %}">Détails</a></div>
+          {% empty %}<p class="empty-state">Aucun groupe finalisé dans le périmètre sélectionné.</p>{% endfor %}
+        </div>
+      </article>
+
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">GROUPES NON FINALISÉS OU À TRAITER</p><h2>Groupes à suivre</h2></div></div>
+        <div class="role-list pilot-group-list-scroll">
+          {% for group in groups_in_progress %}
+          <div class="role-row"><span class="action-icon amber">◷</span><div><strong>{{ group }}</strong><small>{{ group.campaign.name }} · {{ group.member_total }} / {{ group.campaign.max_group_size }} membre(s) · {{ group.confirmed_total }} confirmation(s)</small><small>Membres : {% for member in group.members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if not forloop.last %}, {% endif %}{% empty %}Aucun{% endfor %}</small><small>Sujet : {% for assignment in group.topic_assignments.all %}{{ assignment.topic.title }}{% empty %}{% for topic in group.proposed_topics.all %}{{ topic.title }}{% empty %}{% if group.active_reservation %}{{ group.active_reservation.topic.title }} · Réservation active{% else %}Aucun sujet{% endif %}{% endfor %}{% endfor %}</small></div>{% if not group.finalized_at %}{% if group.member_total >= group.campaign.min_group_size %}<span class="status pending">Confirmation en attente</span>{% else %}<span class="status neutral">Effectif incomplet</span>{% endif %}{% elif group.active_reservation %}<span class="status pending">Réservation à traiter</span>{% else %}<span class="status pending">Sujet à traiter</span>{% endif %}<a class="button small secondary" href="{% url 'pilot-group-detail' group.id %}">Détails</a></div>
+          {% empty %}<p class="empty-state">Aucun groupe en cours de création.</p>{% endfor %}
+        </div>
+      </article>
+
+      <article class="panel panel-wide">
+        <div class="panel-heading"><div><p class="eyebrow">ÉTUDIANTS SANS GROUPE</p><h2>Étudiants à accompagner</h2></div></div>
+        <div class="role-list pilot-group-list-scroll">
+          {% for membership in students_without_group %}
+          <div class="role-row"><span class="action-icon violet">♙</span><div><strong>{{ membership.user.get_full_name|default:membership.user.username }}</strong><small>{{ membership.campaign.name }} · {{ membership.user.email|default:"Adresse e-mail non renseignée" }}</small></div><span class="status pending">Sans groupe</span></div>
+          {% empty %}<p class="empty-state">Tous les étudiants du périmètre appartiennent à un groupe.</p>{% endfor %}
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{% if evaluation and evaluation.pk %}
+<section class="panel evaluation-document-panel">
+  <div class="panel-heading"><div><p class="eyebrow">DOCUMENT SIGNÉ</p><h2>Fiche PDF et signatures</h2></div><span class="status {% if signed_documents %}active{% else %}pending{% endif %}">{% if signed_documents %}Déposée{% else %}À signer{% endif %}</span></div>
+  <p class="form-note">Générez la fiche à partir des informations enregistrées, faites-la signer par les membres du jury, puis déposez le PDF signé. Les signatures électroniques sont journalisées individuellement.</p>
+  <div class="evaluation-document-actions">
+    <a class="button primary" href="{% url 'jury-evaluation-pdf' session.id %}">↧ Générer et télécharger le PDF</a>
+    {% if generated_document %}<a class="button secondary" href="{% url 'evaluation-document-download' generated_document.id %}">Télécharger la dernière version</a>{% endif %}
+  </div>
+  <div class="evaluation-signature-summary">
+    <strong>Signatures électroniques</strong>
+    <span>{{ evaluation_signatures|length }} membre(s) ont signé la fiche.</span>
+  </div>
+  <div class="evaluation-signature-list">
+    <strong>Signatures enregistrées</strong>
+    {% for signature in evaluation_signatures %}<div class="evaluation-signature-row"><div><strong>{{ signature.signer.get_full_name|default:signature.signer.username }}</strong><small>Signé le {{ signature.signed_at|date:"d/m/Y à H:i" }}</small></div><span class="status active">Signé</span></div>{% empty %}<p class="muted">Aucune signature électronique enregistrée pour le moment.</p>{% endfor %}
+  </div>
+  {% if not current_signature %}
+  <form method="post" action="{% url 'jury-evaluation-sign' session.id %}" class="evaluation-sign-form">
+    {% csrf_token %}<button class="button secondary" type="submit" {% if not generated_document %}disabled title="Générez d’abord le PDF"{% endif %}>✓ Signer électroniquement en mon nom</button>
+    <span class="form-note">Cette action enregistre votre identité et la date de signature.</span>
+  </form>
+  {% else %}<p class="success-note">Votre signature électronique est enregistrée le {{ current_signature.signed_at|date:"d/m/Y à H:i" }}.</p>{% endif %}
+  <div class="evaluation-signed-upload">
+    <p class="eyebrow">DÉPÔT DE LA FICHE SIGNÉE</p>
+    <p class="muted">{% if session.mode == "REMOTE" %}Pour une soutenance à distance, déposez ici le PDF signé par les membres du jury.{% else %}Vous pouvez également déposer ici la version PDF signée pour archivage.{% endif %}</p>
+    <form method="post" action="{% url 'jury-evaluation-upload-signed' session.id %}" enctype="multipart/form-data" class="evaluation-upload-form">
+      {% csrf_token %}<label class="field"><span>Fichier PDF signé</span><input type="file" name="signed_file" accept="application/pdf" required></label><label class="field"><span>Note facultative</span><input type="text" name="note" placeholder="Ex. Signatures complètes des membres du jury"></label><button class="button primary" type="submit">↑ Déposer la fiche signée</button>
+    </form>
+  </div>
+  {% if signed_documents %}
+  <div class="evaluation-signed-history"><p class="eyebrow">VERSIONS DÉPOSÉES</p>{% for document in signed_documents %}<div class="evaluation-document-row"><div><strong>Fiche signée v{{ document.version }}</strong><small>Déposée le {{ document.created_at|date:"d/m/Y à H:i" }}{% if document.uploaded_by %} par {{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}{% endif %}{% if document.note %} · {{ document.note }}{% endif %}</small></div><a class="button small secondary" href="{% url 'evaluation-document-download' document.id %}">↧ Télécharger</a></div>{% endfor %}</div>
+  {% endif %}
+</section>
+{% endif %}

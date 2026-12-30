@@ -1,0 +1,64 @@
+{% load l10n %}
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fiche d’évaluation | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+  {% include "projects/_sidebar.html" with sidebar_role="jury" sidebar_active="jury-workspace" %}
+  <main class="pilot-main">
+    <header class="topbar"><div><p class="eyebrow">FICHE D’ÉVALUATION</p><h1>{{ session.group }}</h1><p class="muted">{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }}{% if session.room %} · {{ session.room }}{% endif %}</p></div><a class="button secondary" href="/jury/">← Retour aux soutenances</a>{% include "projects/_user_menu.html" %}</header>
+    <form method="post" class="settings-form panel">
+      {% csrf_token %}
+      {% if form.errors %}<div class="form-errors">Vérifiez les champs signalés avant de soumettre la fiche.</div>{% endif %}
+      <div class="settings-section"><p class="eyebrow">NOTATION</p><div class="settings-grid">{% for field in form %}{% if field.name != "conformity_confirmed" and field.name != "comments" %}<label class="field"><span>{{ field.label }}</span>{{ field }}{% for error in field.errors %}<em>{{ error }}</em>{% endfor %}</label>{% endif %}{% endfor %}</div></div>
+      <div class="formula-help evaluation-weights"><strong>Pondérations de la campagne</strong><p>Oral A : {{ session.group.campaign.oral_a_weight }} · Oral B : {{ session.group.campaign.oral_b_weight }} · Rapport A : {{ session.group.campaign.report_a_weight }} · Rapport B : {{ session.group.campaign.report_b_weight }}</p><p>Technique A : {{ session.group.campaign.technique_a_weight }} · Technique B : {{ session.group.campaign.technique_b_weight }}</p><p>Finale oral : {{ session.group.campaign.final_oral_weight }} · Finale rapport : {{ session.group.campaign.final_report_weight }} · Finale technique : {{ session.group.campaign.final_technical_weight }}</p></div>
+      <div class="average-card" id="collective-average" data-oral-a="{{ session.group.campaign.oral_a_weight }}" data-oral-b="{{ session.group.campaign.oral_b_weight }}" data-report-a="{{ session.group.campaign.report_a_weight }}" data-report-b="{{ session.group.campaign.report_b_weight }}" data-technique-a="{{ session.group.campaign.technique_a_weight }}" data-technique-b="{{ session.group.campaign.technique_b_weight }}" data-final-oral="{{ session.group.campaign.final_oral_weight }}" data-final-report="{{ session.group.campaign.final_report_weight }}" data-final-technical="{{ session.group.campaign.final_technical_weight }}"><span>Moyenne collective</span><strong id="collective-average-value">{{ evaluation.collective_grade|default:"—" }}</strong><small>Calculée automatiquement selon les pondérations de la campagne.</small></div>
+      <div class="settings-section"><p class="eyebrow">CONFORMITÉ ET OBSERVATIONS</p><div class="formula-help evaluation-compliance-help"><strong>À quoi sert cette confirmation ?</strong><p>Cochez cette case lorsque la fiche est complète, cohérente et conforme à la grille d’évaluation ainsi qu’aux pondérations de la campagne.</p><p>Cette confirmation ne valide pas définitivement la fiche et ne publie pas les résultats. La fiche doit ensuite être soumise au pilote pour contrôle.</p></div><label class="check-field">{{ form.conformity_confirmed }}<span>{{ form.conformity_confirmed.label }}</span></label>{% for error in form.conformity_confirmed.errors %}<em>{{ error }}</em>{% endfor %}<label class="field"><span>{{ form.comments.label }}</span>{{ form.comments }}{% for error in form.comments.errors %}<em>{{ error }}</em>{% endfor %}</label></div>
+
+      <div class="form-actions"><a class="button secondary" href="/jury/">Annuler</a><button class="button secondary" name="action" value="draft" type="submit">Enregistrer le brouillon</button><button class="button primary" name="action" value="submit" type="submit">Soumettre au pilote</button></div>
+    </form>
+{% include "projects/_evaluation_documents.html" %}
+<section class="adjustment-panel">
+        <div class="panel-heading"><div><p class="eyebrow">AJUSTEMENTS INDIVIDUELS</p><h2>Notes finales par étudiant</h2></div></div>
+        <p class="muted">Le membre du jury responsable peut ajuster la note individuelle. Une justification est obligatoire.</p>
+        {% for row in adjustment_rows %}<div class="adjustment-row"><div><strong>{{ row.student.get_full_name|default:row.student.username }}</strong><small>Sans ajustement : {% if evaluation.collective_grade != None %}{{ evaluation.collective_grade|floatformat:2 }} / 20{% else %}—{% endif %} · Avec ajustement : {% if row.adjustment %}{{ row.adjustment.individual_grade|floatformat:2 }} / 20{% else %}{{ evaluation.collective_grade|floatformat:2 }} / 20{% endif %}</small></div><form method="post" class="adjustment-form">{% csrf_token %}<input type="hidden" name="action" value="save_adjustment"><input type="hidden" name="student_id" value="{{ row.student.id }}"><input name="adjustment" type="number" step="0.01" min="-20" max="20" value="{% if row.adjustment %}{{ row.adjustment.adjustment|unlocalize }}{% else %}0{% endif %}" aria-label="Ajustement individuel"><textarea name="justification" rows="3" placeholder="Justification obligatoire si la valeur est différente de 0"{% if not row.adjustment or row.adjustment.adjustment != 0 %} required{% endif %}>{% if row.adjustment %}{{ row.adjustment.justification }}{% endif %}</textarea><button class="button small secondary" type="submit">Enregistrer</button></form></div>{% empty %}<p class="muted">Les étudiants du groupe apparaîtront ici.</p>{% endfor %}
+      </section>
+    <script>
+(function () {
+  const box = document.getElementById("collective-average");
+  const output = document.getElementById("collective-average-value");
+  const names = ["oral_a", "oral_b", "report_a", "report_b", "technical_a", "technical_b"];
+  const value = (name) => {
+    const field = document.getElementById("id_" + name);
+    return field && field.value !== "" ? Number(field.value) : null;
+  };
+  const average = () => {
+    const values = names.map(value);
+    if (values.some((item) => item === null || Number.isNaN(item))) {
+      output.textContent = "—";
+      return;
+    }
+    const w = (name) => Number(box.dataset[name]);
+    const oral = (values[0] * w("oralA") + values[1] * w("oralB")) / (w("oralA") + w("oralB"));
+    const report = (values[2] * w("reportA") + values[3] * w("reportB")) / (w("reportA") + w("reportB"));
+    const technical = (values[4] * w("techniqueA") + values[5] * w("techniqueB")) / (w("techniqueA") + w("techniqueB"));
+    const total = (oral * w("finalOral") + report * w("finalReport") + technical * w("finalTechnical")) / (w("finalOral") + w("finalReport") + w("finalTechnical"));
+    output.textContent = total.toFixed(2) + " / 20";
+  };
+  names.forEach((name) => {
+    const field = document.getElementById("id_" + name);
+    if (field) field.addEventListener("input", average);
+  });
+  average();
+})();
+</script>
+
+  </main>
+</body>
+</html>

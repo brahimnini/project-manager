@@ -1,0 +1,34 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modifier {{ topic.title }} | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+  {% include "projects/_sidebar.html" with sidebar_role="tutor" sidebar_active="tutor-workspace" %}
+  <main class="pilot-main">
+    {% include "projects/_messages.html" %}
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">MODIFICATION D’UN SUJET</p>
+        <h1>{{ topic.title }}</h1>
+        <p class="muted">Corrigez votre proposition avant sa validation par le pilote.</p>
+      </div>
+      <a class="button secondary" href="{% url 'tutor-topic-detail' topic.id %}">← Annuler</a>
+    {% include "projects/_user_menu.html" %}</header>
+    <section class="panel topic-edit-panel">
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      <form method="post" class="topic-proposal-form">
+        {% csrf_token %}
+        <div class="field"><label for="{{ form.campaign.id_for_label }}">{{ form.campaign.label }}</label>{{ form.campaign }}{% for error in form.campaign.errors %}<em>{{ error }}</em>{% endfor %}<small>La campagne ne peut pas être modifiée après la proposition.</small></div>
+        <div class="field"><label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>{{ form.title }}{% for error in form.title.errors %}<em>{{ error }}</em>{% endfor %}</div>
+        <div class="field"><label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>{{ form.description }}{% for error in form.description.errors %}<em>{{ error }}</em>{% endfor %}</div>
+        <div class="form-actions"><a class="button secondary" href="{% url 'tutor-topic-detail' topic.id %}">Annuler</a><button class="button primary" type="submit">✓ Enregistrer les modifications</button></div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

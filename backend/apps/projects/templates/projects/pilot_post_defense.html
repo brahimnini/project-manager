@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Clôture après-soutenance | {{ platform_name }}</title><link rel="stylesheet" href="{% static 'projects/pilot.css' %}"></head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+{% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-post-defense" %}
+<main class="pilot-main">
+  <header class="topbar"><div><p class="eyebrow">APRÈS-SOUTENANCE</p><h1>Clôture des dossiers</h1><p class="muted">Vérifiez l’état de chaque soutenance jusqu’à la publication des résultats.</p></div><div class="top-actions"><a class="button secondary" href="/pilot/">← Retour au pilotage</a>{% include "projects/_user_menu.html" %}</div></header>
+  <section class="metrics-grid post-defense-metrics" aria-label="Synthèse de clôture">
+    <article class="metric-card"><div class="metric-icon amber">□</div><div><span>Fiches à traiter</span><strong>{{ state_counts.TO_VALIDATE|add:state_counts.NO_EVALUATION }}</strong><small>À créer ou à valider</small></div></article>
+    <article class="metric-card"><div class="metric-icon violet">★</div><div><span>Prêtes à publier</span><strong>{{ state_counts.READY_TO_PUBLISH }}</strong><small>Publication possible immédiatement</small></div></article>
+    <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Dossiers clôturés</span><strong>{{ state_counts.CLOSED }}</strong><small>Résultats publiés et soutenance verrouillée</small></div></article>
+  </section>
+  <section class="panel post-defense-filters"><form method="get" class="filter-bar"><label>Campagne<select name="campaign"><option value="">Toutes les campagnes</option>{% for campaign in campaigns %}<option value="{{ campaign.pk }}"{% if selected_campaign == campaign.pk|stringformat:'s' %} selected{% endif %}>{{ campaign }}</option>{% endfor %}</select></label><label>État<select name="state"><option value="">Tous les états</option>{% for value,label in state_labels.items %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="button secondary" type="submit">Filtrer</button><a class="button secondary" href="{% url 'pilot-post-defense' %}">Réinitialiser</a></form></section>
+  {% if sessions %}
+  <form method="post" class="panel post-defense-list">
+    {% csrf_token %}<input type="hidden" name="action" value="publish_selected">
+    <div class="panel-heading"><div><p class="eyebrow">SUIVI OPÉRATIONNEL</p><h2>Soutenances et clôture</h2></div>{% if visible_publishable_count %}<button class="button primary" type="submit">Publier et clôturer la sélection</button>{% else %}<button class="button secondary" type="button" disabled>Aucun résultat à publier</button>{% endif %}</div>
+    <p class="formula-help">La clôture est automatique après publication : les étudiants reçoivent leurs résultats et la soutenance passe à l’état <strong>Terminée</strong> avec verrouillage.</p>
+    <div class="post-defense-table-wrap"><table class="post-defense-table"><thead><tr><th></th><th>Groupe</th><th>Soutenance</th><th>Évaluation</th><th>Action</th></tr></thead><tbody>
+      {% for session in sessions %}<tr><td>{% if session.workflow_state == 'READY_TO_PUBLISH' %}<input type="checkbox" name="session_ids" value="{{ session.pk }}" aria-label="Sélectionner {{ session.group }}">{% endif %}</td><td><strong>G{{ session.group.identifier }}{% if session.group.name %} · {{ session.group.name }}{% endif %}</strong><small>{{ session.group.campaign.name }} · {{ session.group.campaign.promotion }} · {{ session.group.campaign.academic_year }}</small></td><td><strong>{{ session.starts_at|date:'d/m/Y à H:i' }} – {{ session.ends_at|date:'H:i' }}</strong><small>{{ session.room|default:'Salle non renseignée' }} · {{ session.get_status_display }}</small></td><td><span class="workflow-state {{ session.workflow_class }}">{{ session.workflow_label }}</span>{% if session.evaluation %}<small>{% if session.evaluation.collective_grade is not None %}Moyenne : {{ session.evaluation.collective_grade|floatformat:2 }} / 20{% else %}Notes incomplètes{% endif %}</small>{% endif %}</td><td><div class="post-defense-actions"><a class="button small secondary" href="{% url 'pilot-group-detail' session.group.pk %}?open=evaluation">Dossier complet</a>{% if session.evaluation %}<a class="button small secondary" href="{% url 'pilot-evaluation-detail' session.evaluation.pk %}">Évaluation</a>{% endif %}</div></td></tr>{% endfor %}
+    </tbody></table></div>
+  </form>
+  {% else %}<section class="panel"><p class="empty-state">Aucune soutenance ne correspond aux filtres sélectionnés.</p></section>{% endif %}
+</main>
+</body>
+</html>
