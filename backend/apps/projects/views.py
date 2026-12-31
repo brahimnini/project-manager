@@ -2061,6 +2061,14 @@ def jury_evaluation(request, session_id):
         user=request.user, is_evaluation_responsible=True
     ).exists()
     show_individual_adjustments = not session.is_retake or session.participants.count() > 1
+    participant_memberships = list(
+        session.participant_memberships()
+        if session.is_retake
+        else session.group.members.select_related("user")
+    )
+    retake_participants = [
+        membership.membership.user for membership in participant_memberships
+    ] if session.is_retake else []
     evaluation = EvaluationSheet.objects.filter(session=session).first()
     if evaluation is None and session.kind == DefenseSession.Kind.NORMAL:
         # Réutilise aussi une ancienne fiche du groupe qui n’était pas encore
@@ -2076,8 +2084,7 @@ def jury_evaluation(request, session_id):
             existing = {a.student_id: a for a in current_evaluation.adjustments.select_related("student")}
         rows = []
         seen = set()
-        memberships = session.participant_memberships() if session.is_retake else session.group.members.select_related("user")
-        for membership in memberships:
+        for membership in participant_memberships:
             user = membership.membership.user if session.is_retake else membership.user
             rows.append({"student": user, "adjustment": existing.get(user.pk)})
             seen.add(user.pk)
@@ -2092,6 +2099,7 @@ def jury_evaluation(request, session_id):
             "session": session, "evaluation": evaluation,
             "adjustment_rows": build_adjustment_rows(evaluation),
             "show_individual_adjustments": show_individual_adjustments,
+            "retake_participants": retake_participants,
             **document_context,
         })
     if not is_responsible:
@@ -2099,6 +2107,7 @@ def jury_evaluation(request, session_id):
             "session": session, "evaluation": evaluation,
             "adjustment_rows": build_adjustment_rows(evaluation),
             "show_individual_adjustments": show_individual_adjustments,
+            "retake_participants": retake_participants,
             **document_context,
         })
     if evaluation is None:
@@ -2234,6 +2243,7 @@ def jury_evaluation(request, session_id):
         "evaluation": evaluation,
         "adjustment_rows": build_adjustment_rows(evaluation),
         "show_individual_adjustments": show_individual_adjustments,
+        "retake_participants": retake_participants,
         **document_context,
     })
 
@@ -3812,8 +3822,11 @@ def pilot_evaluation_detail(request, evaluation_id):
     adjustment_rows = []
     seen = set()
     session = evaluation.session or DefenseSession.objects.filter(group=evaluation.group, kind=DefenseSession.Kind.NORMAL).first()
-    memberships = session.participant_memberships() if session and session.is_retake else evaluation.group.members.select_related("user")
+    memberships = list(session.participant_memberships()) if session and session.is_retake else list(evaluation.group.members.select_related("user"))
     show_individual_adjustments = not session or not session.is_retake or len(memberships) > 1
+    retake_participants = [
+        membership.membership.user for membership in memberships
+    ] if session and session.is_retake else []
     for membership in memberships:
         user = membership.membership.user if session and session.is_retake else membership.user
         adjustment_rows.append({"student": user, "adjustment": existing.get(user.pk)})
@@ -3823,8 +3836,10 @@ def pilot_evaluation_detail(request, evaluation_id):
             adjustment_rows.append({"student": adjustment.student, "adjustment": adjustment})
     return render(request, "projects/pilot_evaluation_detail.html", {
         "evaluation": evaluation,
+        "session": session,
         "campaign": evaluation.group.campaign,
         "adjustment_rows": adjustment_rows,
+        "retake_participants": retake_participants,
         "show_individual_adjustments": show_individual_adjustments,
         "evaluation_documents": evaluation.documents.select_related("uploaded_by"),
         "evaluation_signatures": evaluation.signatures.select_related("signer"),

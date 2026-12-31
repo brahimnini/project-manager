@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.utils import timezone
 
 from apps.projects.models import (
@@ -92,6 +92,40 @@ class RetakeDefenseTests(TestCase):
         )
 
         self.assertEqual(signature.evaluation.session_id, retake.pk)
+
+    def test_pilot_evaluation_detail_shows_single_retake_participant(self):
+        self.users[0].first_name = "Étudiant"
+        self.users[0].last_name = "Rattrapage"
+        self.users[0].save(update_fields=["first_name", "last_name"])
+        pilot = User.objects.create_user(username="pilot-retake")
+        CampaignMembership.objects.create(
+            user=pilot, campaign=self.campaign, role=CampaignMembership.Role.PILOT
+        )
+        start = timezone.now() + timedelta(days=10)
+        DefenseSession.objects.create(
+            group=self.group,
+            starts_at=start,
+            ends_at=start + timedelta(minutes=40),
+            room="A1",
+        )
+        retake = DefenseSession.objects.create(
+            group=self.group,
+            kind=DefenseSession.Kind.RETAKE,
+            starts_at=start + timedelta(days=2),
+            ends_at=start + timedelta(days=2, minutes=40),
+            room="A2",
+        )
+        DefenseSessionParticipant.objects.create(session=retake, membership=self.memberships[0])
+        evaluation = EvaluationSheet.objects.create(group=self.group, session=retake)
+
+        client = Client()
+        client.force_login(pilot)
+        response = client.get(f"/pilot/evaluations/{evaluation.pk}/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Étudiant concerné par le rattrapage")
+        self.assertContains(response, "Étudiant Rattrapage")
+        self.assertNotContains(response, "AJUSTEMENTS INDIVIDUELS")
 
     def test_retake_can_be_scheduled_after_the_normal_defense_period(self):
         period_start = timezone.now() + timedelta(days=10)

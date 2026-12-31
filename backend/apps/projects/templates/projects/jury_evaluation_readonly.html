@@ -12,6 +12,7 @@
   {% include "projects/_sidebar.html" with sidebar_role="jury" sidebar_active="jury-workspace" %}
   <main class="pilot-main">
     <header class="topbar"><div><p class="eyebrow">FICHE EN LECTURE SEULE</p><h1>{{ session.group }}{% if session.is_retake %} — Rattrapage{% endif %}</h1><p class="muted">{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }}{% if session.room %} · {{ session.room }}{% endif %}</p></div><a class="button secondary" href="/jury/">← Retour aux soutenances</a>{% include "projects/_user_menu.html" %}</header>
+{% if retake_participants %}<div class="formula-help retake-participants-box">{% if retake_participants|length == 1 %}<strong>Étudiant concerné par le rattrapage</strong>{% else %}<strong>Étudiants concernés par le rattrapage</strong>{% endif %}{% for student in retake_participants %}<p>{{ student.get_full_name|default:student.username }}{% if student.email %} · {{ student.email }}{% endif %}</p>{% endfor %}</div>{% endif %}
     <section class="panel">
       {% if evaluation %}
       <div class="panel-heading"><div><p class="eyebrow">ÉVALUATION</p><h2>{{ evaluation.get_status_display }}</h2></div><span class="status neutral">Consultation</span></div>
