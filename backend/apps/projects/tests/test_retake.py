@@ -58,3 +58,27 @@ class RetakeDefenseTests(TestCase):
         retake = DefenseSession.objects.create(group=self.group, kind=DefenseSession.Kind.RETAKE, starts_at=start, ends_at=start + timedelta(minutes=40), room="A1")
         with self.assertRaises(ValidationError):
             DefenseSessionParticipant.objects.create(session=retake, membership=other_member)
+
+    def test_retake_can_be_scheduled_after_the_normal_defense_period(self):
+        period_start = timezone.now() + timedelta(days=10)
+        period_end = period_start + timedelta(days=2)
+        self.campaign.defense_period_start = period_start
+        self.campaign.defense_period_end = period_end
+        self.campaign.save()
+
+        normal_start = period_start + timedelta(hours=1)
+        DefenseSession.objects.create(
+            group=self.group,
+            starts_at=normal_start,
+            ends_at=normal_start + timedelta(minutes=40),
+            room="A1",
+        )
+        retake_start = period_end + timedelta(days=7)
+        retake = DefenseSession.objects.create(
+            group=self.group,
+            kind=DefenseSession.Kind.RETAKE,
+            starts_at=retake_start,
+            ends_at=retake_start + timedelta(minutes=40),
+            room="A2",
+        )
+        self.assertEqual(retake.kind, DefenseSession.Kind.RETAKE)

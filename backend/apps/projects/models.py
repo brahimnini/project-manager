@@ -362,7 +362,7 @@ class DefenseSession(models.Model):
         if self.mode == self.Mode.REMOTE and not self.meeting_url: raise ValidationError({"meeting_url": "Indiquez un lien pour une soutenance à distance."})
         if self.group.campaign.defense_period_start and self.starts_at < self.group.campaign.defense_period_start:
             raise ValidationError({"starts_at": "La soutenance doit commencer dans la période prévue par la campagne."})
-        if self.group.campaign.defense_period_end and self.ends_at > self.group.campaign.defense_period_end:
+        if (not self.is_retake) and self.group.campaign.defense_period_end and self.ends_at > self.group.campaign.defense_period_end:
             raise ValidationError({"ends_at": "La soutenance doit se terminer dans la période prévue par la campagne."})
         conflicts = DefenseSession.objects.filter(starts_at__lt=self.ends_at, ends_at__gt=self.starts_at).exclude(pk=self.pk)
         if self.room and conflicts.filter(room=self.room).exists(): raise ValidationError({"room": "Cette salle est deja utilisee sur ce creneau."})
