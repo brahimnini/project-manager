@@ -2128,6 +2128,25 @@ def jury_evaluation(request, session_id):
                 evaluation.session = session
                 evaluation.status = EvaluationSheet.Status.DRAFT
                 evaluation.save()
+
+            # Le formulaire d’ajustement est séparé du formulaire de notation.
+            # Le navigateur lui transmet désormais les notes visibles au moment
+            # du clic afin de ne jamais perdre une saisie non encore brouillonnée.
+            grade_fields = ("oral_a", "oral_b", "report_a", "report_b", "technical_a", "technical_b")
+            if all(field in request.POST for field in grade_fields):
+                grade_data = {field: request.POST.get(field, "") for field in grade_fields}
+                grade_data["conformity_confirmed"] = "on" if evaluation.conformity_confirmed else ""
+                grade_data["comments"] = evaluation.comments
+                grade_form = JuryEvaluationForm(grade_data, instance=evaluation)
+                if not grade_form.is_valid():
+                    messages.error(request, "Les notes saisies ne sont pas valides.")
+                    return redirect("jury-evaluation", session_id=session.pk)
+                saved_evaluation = grade_form.save(commit=False)
+                saved_evaluation.group = session.group
+                saved_evaluation.session = session
+                saved_evaluation.status = evaluation.status
+                saved_evaluation.save()
+
             student = get_object_or_404(get_user_model(), pk=request.POST.get("student_id"), groupmembership__group=session.group)
             adjustment = EvaluationAdjustment.objects.filter(evaluation=evaluation, student=student).first()
             if adjustment is None:

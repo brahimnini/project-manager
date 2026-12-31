@@ -830,6 +830,25 @@ class TopicWorkflowTests(TestCase):
         self.assertEqual(reopened.status_code, 200)
         self.assertContains(reopened, 'name="oral_a"')
         self.assertContains(reopened, 'value="12.00"')
+        GroupMembership.objects.create(group=self.group, user=self.student, confirmed=True)
+        client.post(
+            f"/jury/sessions/{session.pk}/evaluation/",
+            {
+                "action": "save_adjustment",
+                "student_id": self.student.pk,
+                "adjustment": "1",
+                "justification": "Meilleure présentation",
+                "oral_a": "12",
+                "oral_b": "13",
+                "report_a": "14",
+                "report_b": "15",
+                "technical_a": "16",
+                "technical_b": "17",
+            },
+        )
+        evaluation.refresh_from_db()
+        self.assertEqual(evaluation.oral_a, Decimal("12.00"))
+        self.assertEqual(evaluation.technical_b, Decimal("17.00"))
         data = {
             "action": "submit",
             "oral_a": "12", "oral_b": "13",
