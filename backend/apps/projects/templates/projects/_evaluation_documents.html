@@ -1,4 +1,4 @@
-{% if evaluation and evaluation.pk %}
+{% if evaluation and evaluation.pk and evaluation.status != 'DRAFT' %}
 <section class="panel evaluation-document-panel">
   <div class="panel-heading"><div><p class="eyebrow">DOCUMENT SIGNÉ</p><h2>Fiche PDF et signatures</h2></div><span class="status {% if signed_documents %}active{% else %}pending{% endif %}">{% if signed_documents %}Déposée{% else %}À signer{% endif %}</span></div>
   <p class="form-note">Générez la fiche à partir des informations enregistrées, faites-la signer par les membres du jury, puis déposez le PDF signé. Les signatures électroniques sont journalisées individuellement.</p>

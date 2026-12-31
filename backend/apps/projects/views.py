@@ -1901,9 +1901,9 @@ def jury_evaluation(request, session_id):
     if evaluation is None and session.kind == DefenseSession.Kind.NORMAL:
         evaluation = session.group.evaluation
     def build_adjustment_rows(current_evaluation):
-        if current_evaluation is None or not current_evaluation.pk:
-            return []
-        existing = {a.student_id: a for a in current_evaluation.adjustments.select_related("student")}
+        existing = {}
+        if current_evaluation is not None and current_evaluation.pk:
+            existing = {a.student_id: a for a in current_evaluation.adjustments.select_related("student")}
         rows = []
         seen = set()
         memberships = session.participant_memberships() if session.is_retake else session.group.members.select_related("user")
@@ -1955,6 +1955,11 @@ def jury_evaluation(request, session_id):
                 messages.success(request, "Votre signature électronique a été enregistrée.")
             return redirect("jury-evaluation", session_id=session.pk)
         if action == "save_adjustment":
+            if not evaluation.pk:
+                evaluation.group = session.group
+                evaluation.session = session
+                evaluation.status = EvaluationSheet.Status.DRAFT
+                evaluation.save()
             student = get_object_or_404(get_user_model(), pk=request.POST.get("student_id"), groupmembership__group=session.group)
             adjustment = EvaluationAdjustment.objects.filter(evaluation=evaluation, student=student).first()
             if adjustment is None:
