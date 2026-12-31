@@ -41,6 +41,7 @@ class RetakeDefenseTests(TestCase):
         self.assertEqual(normal.group_id, retake.group_id)
         self.assertEqual(retake.participants.count(), 2)
         self.assertEqual({item.membership_id for item in retake.participants.all()}, {self.memberships[0].pk, self.memberships[2].pk})
+        self.assertEqual(set(retake.participant_users().values_list("pk", flat=True)), {self.users[0].pk, self.users[2].pk})
 
     def test_only_one_retake_is_allowed_for_a_group(self):
         start = timezone.now() + timedelta(days=10)

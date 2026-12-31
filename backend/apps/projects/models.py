@@ -396,7 +396,7 @@ class DefenseSession(models.Model):
         return self.group.members.select_related("user").order_by("joined_at")
     def participant_users(self):
         if self.is_retake:
-            return get_user_model().objects.filter(defense_session_participations__session=self).distinct()
+            return get_user_model().objects.filter(groupmembership__defense_session_participations__session=self).distinct()
         return get_user_model().objects.filter(groupmembership__group=self.group).distinct()
     def __str__(self):
         label = "Soutenance de rattrapage" if self.is_retake else "Soutenance"
