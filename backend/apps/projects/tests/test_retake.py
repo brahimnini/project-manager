@@ -5,7 +5,11 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.projects.models import Campaign, CampaignMembership, DefenseSession, DefenseSessionParticipant, GroupMembership, ProjectGroup
+from apps.projects.models import (
+    Campaign, CampaignMembership, DefenseJuryMember, DefenseSession,
+    DefenseSessionParticipant, EvaluationSheet, EvaluationSignature,
+    GroupMembership, ProjectGroup,
+)
 
 
 class RetakeDefenseTests(TestCase):
@@ -59,6 +63,35 @@ class RetakeDefenseTests(TestCase):
         retake = DefenseSession.objects.create(group=self.group, kind=DefenseSession.Kind.RETAKE, starts_at=start, ends_at=start + timedelta(minutes=40), room="A1")
         with self.assertRaises(ValidationError):
             DefenseSessionParticipant.objects.create(session=retake, membership=other_member)
+
+    def test_retake_jury_member_can_sign_retake_sheet_when_group_has_normal_defense(self):
+        start = timezone.now() + timedelta(days=10)
+        DefenseSession.objects.create(
+            group=self.group,
+            starts_at=start,
+            ends_at=start + timedelta(minutes=40),
+            room="A1",
+        )
+        retake = DefenseSession.objects.create(
+            group=self.group,
+            kind=DefenseSession.Kind.RETAKE,
+            starts_at=start + timedelta(days=2),
+            ends_at=start + timedelta(days=2, minutes=40),
+            room="A2",
+        )
+        jury_member = User.objects.create_user(username="pilot-jury")
+        CampaignMembership.objects.create(
+            user=jury_member, campaign=self.campaign, role=CampaignMembership.Role.JURY_MEMBER
+        )
+        DefenseJuryMember.objects.create(session=retake, user=jury_member)
+        evaluation = EvaluationSheet.objects.create(group=self.group, session=retake)
+
+        signature = EvaluationSignature.objects.create(
+            evaluation=evaluation,
+            signer=jury_member,
+        )
+
+        self.assertEqual(signature.evaluation.session_id, retake.pk)
 
     def test_retake_can_be_scheduled_after_the_normal_defense_period(self):
         period_start = timezone.now() + timedelta(days=10)

@@ -650,7 +650,11 @@ class EvaluationSignature(models.Model):
 
     def clean(self):
         if self.evaluation_id and self.signer_id:
-            session = DefenseSession.objects.filter(group=self.evaluation.group).first()
+            # La fiche doit être signée par un membre du jury de la
+            # soutenance à laquelle elle est rattachée. Il ne faut pas prendre
+            # la première soutenance du groupe : un rattrapage possède son
+            # propre jury, distinct de celui de la soutenance normale.
+            session = self.evaluation.session
             if not session or not DefenseJuryMember.objects.filter(
                 session=session, user_id=self.signer_id
             ).exists():
