@@ -2021,7 +2021,8 @@ def _notify_jury_signature_required(request, session):
     title = f"Signature requise — fiche d’évaluation{retake_label}"
     message = (
         f"La fiche d’évaluation{retake_label} du groupe {session.group} a été soumise au pilote. "
-        "Chaque membre du jury doit maintenant enregistrer sa signature numérique."
+        "Chaque membre du jury doit maintenant soit enregistrer sa signature numérique dans l’application, "
+        "soit signer manuellement la fiche PDF téléchargée puis la déposer."
     )
     link = reverse("jury-evaluation", kwargs={"session_id": session.pk})
     _notify_users(

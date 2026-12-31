@@ -861,6 +861,15 @@ class TopicWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 302)
         evaluation.refresh_from_db()
         self.assertEqual(evaluation.status, EvaluationSheet.Status.SUBMITTED)
+        signature_notification = Notification.objects.get(
+            recipient=jury, title="Signature requise — fiche d’évaluation"
+        )
+        self.assertEqual(
+            signature_notification.message,
+            "La fiche d’évaluation du groupe G1 - Campagne de test - 2099 a été soumise au pilote. "
+            "Chaque membre du jury doit maintenant soit enregistrer sa signature numérique dans l’application, "
+            "soit signer manuellement la fiche PDF téléchargée puis la déposer.",
+        )
 
     def test_jury_can_generate_sign_upload_and_pilot_download_evaluation_pdf(self):
         jury = User.objects.create_user(username="jury-pdf")
