@@ -2059,6 +2059,7 @@ def jury_evaluation(request, session_id):
     is_responsible = session.jury_members.filter(
         user=request.user, is_evaluation_responsible=True
     ).exists()
+    show_individual_adjustments = not session.is_retake or session.participants.count() > 1
     evaluation = EvaluationSheet.objects.filter(session=session).first()
     if evaluation is None and session.kind == DefenseSession.Kind.NORMAL:
         # Réutilise aussi une ancienne fiche du groupe qui n’était pas encore
@@ -2089,12 +2090,14 @@ def jury_evaluation(request, session_id):
         return render(request, "projects/jury_evaluation_readonly.html", {
             "session": session, "evaluation": evaluation,
             "adjustment_rows": build_adjustment_rows(evaluation),
+            "show_individual_adjustments": show_individual_adjustments,
             **document_context,
         })
     if not is_responsible:
         return render(request, "projects/jury_evaluation_readonly.html", {
             "session": session, "evaluation": evaluation,
             "adjustment_rows": build_adjustment_rows(evaluation),
+            "show_individual_adjustments": show_individual_adjustments,
             **document_context,
         })
     if evaluation is None:
@@ -2123,6 +2126,12 @@ def jury_evaluation(request, session_id):
                 messages.success(request, "Votre signature électronique a été enregistrée.")
             return redirect("jury-evaluation", session_id=session.pk)
         if action == "save_adjustment":
+            if not show_individual_adjustments:
+                messages.error(
+                    request,
+                    "Aucun ajustement individuel n’est nécessaire pour un rattrapage concernant un seul étudiant.",
+                )
+                return redirect("jury-evaluation", session_id=session.pk)
             if not evaluation.pk:
                 evaluation.group = session.group
                 evaluation.session = session
@@ -2223,6 +2232,7 @@ def jury_evaluation(request, session_id):
         "session": session,
         "evaluation": evaluation,
         "adjustment_rows": build_adjustment_rows(evaluation),
+        "show_individual_adjustments": show_individual_adjustments,
         **document_context,
     })
 
@@ -3802,6 +3812,7 @@ def pilot_evaluation_detail(request, evaluation_id):
     seen = set()
     session = evaluation.session or DefenseSession.objects.filter(group=evaluation.group, kind=DefenseSession.Kind.NORMAL).first()
     memberships = session.participant_memberships() if session and session.is_retake else evaluation.group.members.select_related("user")
+    show_individual_adjustments = not session or not session.is_retake or len(memberships) > 1
     for membership in memberships:
         user = membership.membership.user if session and session.is_retake else membership.user
         adjustment_rows.append({"student": user, "adjustment": existing.get(user.pk)})
@@ -3813,6 +3824,7 @@ def pilot_evaluation_detail(request, evaluation_id):
         "evaluation": evaluation,
         "campaign": evaluation.group.campaign,
         "adjustment_rows": adjustment_rows,
+        "show_individual_adjustments": show_individual_adjustments,
         "evaluation_documents": evaluation.documents.select_related("uploaded_by"),
         "evaluation_signatures": evaluation.signatures.select_related("signer"),
     })
