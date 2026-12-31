@@ -2490,21 +2490,18 @@ def _build_evaluation_pdf(evaluation, session):
     return buffer.getvalue()
 
 
-@login_required(login_url="/login/")
-def jury_evaluation_pdf(request, session_id):
-    session = get_object_or_404(DefenseSession, pk=session_id, jury_members__user=request.user)
-    evaluation = get_object_or_404(EvaluationSheet, session=session)
+def _create_generated_evaluation_document(evaluation, session, uploaded_by):
     content = _build_evaluation_pdf(evaluation, session)
     next_version = (
         EvaluationDocument.objects.filter(
             evaluation=evaluation, kind=EvaluationDocument.Kind.GENERATED
         ).aggregate(max_version=Max("version"))["max_version"] or 0
     ) + 1
-    document = EvaluationDocument.objects.create(
+    return EvaluationDocument.objects.create(
         evaluation=evaluation,
         kind=EvaluationDocument.Kind.GENERATED,
         version=next_version,
-        uploaded_by=request.user,
+        uploaded_by=uploaded_by,
         file=ContentFile(
             content,
             name=(
@@ -2513,6 +2510,13 @@ def jury_evaluation_pdf(request, session_id):
             ),
         ),
     )
+
+
+@login_required(login_url="/login/")
+def jury_evaluation_pdf(request, session_id):
+    session = get_object_or_404(DefenseSession, pk=session_id, jury_members__user=request.user)
+    evaluation = get_object_or_404(EvaluationSheet, session=session)
+    document = _create_generated_evaluation_document(evaluation, session, request.user)
     record_audit(request.user, "EVALUATION_PDF_GENERATED", evaluation, campaign=evaluation.group.campaign)
     response = FileResponse(
         document.file.open("rb"),
@@ -2592,8 +2596,19 @@ def jury_evaluation_sign(request, session_id):
                 defaults={"ip_address": request.META.get("REMOTE_ADDR")},
             )
             if created:
+                generated_document = _create_generated_evaluation_document(evaluation, session, request.user)
                 record_audit(request.user, "EVALUATION_SIGNED", evaluation, campaign=evaluation.group.campaign)
-                messages.success(request, "Votre signature électronique a été enregistrée.")
+                record_audit(
+                    request.user,
+                    "EVALUATION_PDF_REGENERATED_AFTER_SIGNATURE",
+                    evaluation,
+                    campaign=evaluation.group.campaign,
+                    document_id=generated_document.pk,
+                )
+                messages.success(
+                    request,
+                    "Votre signature électronique a été enregistrée et le PDF a été régénéré avec les signatures actuelles.",
+                )
             else:
                 messages.info(request, "Votre signature électronique était déjà enregistrée.")
     return redirect("jury-evaluation", session_id=session.pk)
