@@ -826,6 +826,10 @@ class TopicWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 302)
         evaluation = EvaluationSheet.objects.get(group=self.group)
         self.assertEqual(evaluation.status, EvaluationSheet.Status.DRAFT)
+        reopened = client.get(f"/jury/sessions/{session.pk}/evaluation/")
+        self.assertEqual(reopened.status_code, 200)
+        self.assertContains(reopened, 'name="oral_a"')
+        self.assertContains(reopened, 'value="12.00"')
         data = {
             "action": "submit",
             "oral_a": "12", "oral_b": "13",

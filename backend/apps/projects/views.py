@@ -2061,7 +2061,13 @@ def jury_evaluation(request, session_id):
     ).exists()
     evaluation = EvaluationSheet.objects.filter(session=session).first()
     if evaluation is None and session.kind == DefenseSession.Kind.NORMAL:
-        evaluation = session.group.evaluation
+        # Réutilise aussi une ancienne fiche du groupe qui n’était pas encore
+        # rattachée à une soutenance, au lieu de créer une fiche vide.
+        evaluation = EvaluationSheet.objects.filter(
+            group=session.group,
+        ).filter(
+            Q(session__isnull=True) | Q(session__kind=DefenseSession.Kind.NORMAL)
+        ).order_by("-pk").first()
     def build_adjustment_rows(current_evaluation):
         existing = {}
         if current_evaluation is not None and current_evaluation.pk:
