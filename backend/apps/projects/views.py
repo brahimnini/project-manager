@@ -527,10 +527,34 @@ def tutor_group_tracking(request, group_id):
     if request.method == "POST":
         action = request.POST.get("action")
         is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
-        if action in {"save_meeting_record", "save_report", "return_report", "validate_report", "save_attendance", "accept_slot", "propose_alternative"}:
+        if action in {"save_meeting_record", "save_report", "return_report", "validate_report", "save_attendance", "accept_slot", "propose_alternative", "cancel_meeting"}:
             meeting = get_object_or_404(ProjectMeeting, pk=request.POST.get("meeting_id"), group=group)
         else:
             meeting = None
+
+        if action == "cancel_meeting":
+            reason = request.POST.get("cancellation_reason", "").strip()
+            if meeting.status not in {
+                ProjectMeeting.Status.PROPOSED,
+                ProjectMeeting.Status.ALTERNATIVE_PROPOSED,
+                ProjectMeeting.Status.ACCEPTED,
+            }:
+                messages.error(request, "Seul un créneau qui n’a pas encore fait l’objet d’un compte rendu peut être annulé.")
+            elif not reason:
+                messages.error(request, "Un motif est obligatoire pour annuler la réunion.")
+            else:
+                meeting.status = ProjectMeeting.Status.CANCELLED
+                meeting.cancellation_reason = reason
+                meeting.save()
+                _notify_meeting_users(
+                    meeting,
+                    "Réunion annulée",
+                    f"La réunion « {meeting.definition.title if meeting.definition_id else 'Réunion supplémentaire'} » du groupe {meeting.group} a été annulée. Motif : {reason}",
+                    "/student/tracking/",
+                    priority=Notification.Priority.HIGH,
+                )
+                messages.success(request, "La réunion a été annulée. Un nouveau créneau peut maintenant être proposé.")
+            return redirect(f"{reverse('tutor-group-tracking', kwargs={'group_id': group.pk})}?open_meeting={meeting.pk}#meeting-{meeting.pk}")
 
         if action in {"save_report", "validate_report"}:
             form = PilotMeetingReportForm(request.POST)
@@ -843,6 +867,13 @@ def _missing_required_deliverables(meeting):
     return missing
 
 
+def _group_has_active_meeting(group):
+    return ProjectMeeting.objects.filter(
+        group=group,
+        status__in=ProjectMeeting.Status.ACTIVE_STATUSES,
+    ).exists()
+
+
 def _notify_meeting_users(meeting, title, message, link, include_tutor=True, priority=Notification.Priority.NORMAL):
     recipient_ids = set(meeting.group.members.values_list("user_id", flat=True))
     tutor = _meeting_tutor(meeting)
@@ -1033,7 +1064,29 @@ def tutor_meeting_action(request, meeting_id):
     ).exists():
         raise PermissionDenied("Vous ne pouvez agir que sur vos groupes encadrés.")
     action = request.POST.get("action")
-    if action == "propose_alternative" and meeting.status in {
+    if action == "cancel_meeting":
+        reason = request.POST.get("cancellation_reason", "").strip()
+        if meeting.status not in {
+            ProjectMeeting.Status.PROPOSED,
+            ProjectMeeting.Status.ALTERNATIVE_PROPOSED,
+            ProjectMeeting.Status.ACCEPTED,
+        }:
+            messages.error(request, "Seul un créneau qui n’a pas encore fait l’objet d’un compte rendu peut être annulé.")
+        elif not reason:
+            messages.error(request, "Un motif est obligatoire pour annuler la réunion.")
+        else:
+            meeting.status = ProjectMeeting.Status.CANCELLED
+            meeting.cancellation_reason = reason
+            meeting.save()
+            _notify_meeting_users(
+                meeting,
+                "Réunion annulée",
+                f"La réunion « {meeting.definition.title if meeting.definition_id else 'Réunion supplémentaire'} » du groupe {meeting.group} a été annulée. Motif : {reason}",
+                "/student/",
+                priority=Notification.Priority.HIGH,
+            )
+            messages.success(request, "La réunion a été annulée. Un nouveau créneau peut maintenant être proposé.")
+    elif action == "propose_alternative" and meeting.status in {
         ProjectMeeting.Status.PROPOSED,
         ProjectMeeting.Status.ALTERNATIVE_PROPOSED,
     }:
@@ -1534,8 +1587,12 @@ def student_action(request):
                 messages.error(request, "Le groupe doit être finalisé avant de proposer une rencontre.")
             elif not _meeting_tutor_for_group(group):
                 messages.error(request, "Un tuteur doit être affecté au groupe avant de proposer une rencontre.")
-            elif definition and ProjectMeeting.objects.filter(group=group, definition=definition).exists():
-                messages.error(request, "Une rencontre est déjà proposée pour ce rendez-vous.")
+            elif _group_has_active_meeting(group):
+                messages.error(
+                    request,
+                    "Une autre réunion est encore active pour ce groupe. "
+                    "Finalisez son compte rendu ou annulez la réunion si elle n’a pas eu lieu avant d’en proposer une nouvelle.",
+                )
             else:
                 try:
                     proposed_start, proposed_end = _same_day_slot_from_post(request, prefix="meeting")
@@ -4736,9 +4793,44 @@ def pilot_meeting_tracking(request):
         group__campaign__in=pilot_campaigns,
     ).select_related("group", "group__campaign", "definition").order_by("confirmed_start", "proposed_start")
     reports_to_review = meetings.filter(status=ProjectMeeting.Status.REPORT_SUBMITTED)
-    processed_meetings = meetings.filter(status__in=[ProjectMeeting.Status.VALIDATED, ProjectMeeting.Status.REPORT_TO_CORRECT])
+    processed_meetings = meetings.filter(status__in=[
+        ProjectMeeting.Status.VALIDATED,
+        ProjectMeeting.Status.REPORT_TO_CORRECT,
+        ProjectMeeting.Status.CANCELLED,
+    ])
 
     if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "cancel_meeting":
+            meeting = get_object_or_404(
+                ProjectMeeting,
+                pk=request.POST.get("meeting_id"),
+                group__campaign__in=pilot_campaigns,
+            )
+            reason = request.POST.get("cancellation_reason", "").strip()
+            if meeting.status not in {
+                ProjectMeeting.Status.PROPOSED,
+                ProjectMeeting.Status.ALTERNATIVE_PROPOSED,
+                ProjectMeeting.Status.ACCEPTED,
+            }:
+                messages.error(request, "Seul un créneau qui n’a pas encore fait l’objet d’un compte rendu peut être annulé.")
+            elif not reason:
+                messages.error(request, "Un motif est obligatoire pour annuler la réunion.")
+            else:
+                meeting.status = ProjectMeeting.Status.CANCELLED
+                meeting.cancellation_reason = reason
+                meeting.save()
+                _notify_meeting_users(
+                    meeting,
+                    "Réunion annulée",
+                    f"La réunion « {meeting.definition.title if meeting.definition_id else 'Réunion supplémentaire'} » du groupe {meeting.group} a été annulée par le pilote. Motif : {reason}",
+                    "/student/tracking/",
+                    priority=Notification.Priority.HIGH,
+                )
+                messages.success(request, "La réunion a été annulée. Un nouveau créneau peut maintenant être proposé.")
+            return redirect(
+                f"{reverse('pilot-meeting-tracking')}?campaign={meeting.group.campaign_id}"
+            )
         messages.error(request, "Les comptes rendus étudiants sont traités dans l’espace tuteur.")
         return redirect("pilot-meeting-tracking")
 
@@ -4763,7 +4855,7 @@ def pilot_meeting_tracking(request):
     existing_meeting_keys = set(
         ProjectMeeting.objects.filter(
             group__in=finalized_groups, definition__isnull=False
-        ).values_list("group_id", "definition_id")
+        ).exclude(status=ProjectMeeting.Status.CANCELLED).values_list("group_id", "definition_id")
     )
     unorganized_meetings = [
         {"group": group, "definition": definition, "tutor": _meeting_tutor_for_group(group)}

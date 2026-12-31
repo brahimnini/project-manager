@@ -219,6 +219,15 @@ class ProjectMeeting(models.Model):
         REPORT_SUBMITTED = "REPORT_SUBMITTED", "Compte rendu soumis"
         REPORT_TO_CORRECT = "REPORT_TO_CORRECT", "Compte rendu à corriger"
         VALIDATED = "VALIDATED", "Validée par le tuteur"
+        CANCELLED = "CANCELLED", "Annulée / réunion non tenue"
+
+    ACTIVE_STATUSES = (
+        Status.PROPOSED,
+        Status.ACCEPTED,
+        Status.ALTERNATIVE_PROPOSED,
+        Status.REPORT_SUBMITTED,
+        Status.REPORT_TO_CORRECT,
+    )
     group = models.ForeignKey(ProjectGroup, on_delete=models.PROTECT, related_name="meetings")
     definition = models.ForeignKey(MeetingDefinition, on_delete=models.PROTECT, null=True, blank=True, related_name="meetings", verbose_name="Réunion paramétrée")
     proposed_start = models.DateTimeField(verbose_name="Créneau proposé par les étudiants")
@@ -234,25 +243,45 @@ class ProjectMeeting(models.Model):
     documents = models.TextField(blank=True, verbose_name="Documents associés")
     tutor_observations = models.TextField(blank=True, verbose_name="Observations du tuteur")
     pilot_review_notes = models.TextField(blank=True, verbose_name="Remarques du pilote")
+    cancellation_reason = models.TextField(blank=True, verbose_name="Motif d’annulation")
     validated_at = models.DateTimeField(null=True, blank=True, editable=False, verbose_name="Validée le")
+    cancelled_at = models.DateTimeField(null=True, blank=True, editable=False, verbose_name="Annulée le")
     class Meta: ordering = ["group", "proposed_start"]
     def clean(self):
         if self.definition_id and self.definition.campaign_id != self.group.campaign_id: raise ValidationError({"definition": "La reunion parametree doit appartenir a la campagne du groupe."})
         if self.proposed_end and self.proposed_end <= self.proposed_start: raise ValidationError({"proposed_end": "La fin doit etre posterieure au debut propose."})
         if self.confirmed_start and self.confirmed_end and self.confirmed_end <= self.confirmed_start: raise ValidationError({"confirmed_end": "La fin doit etre posterieure au debut confirme."})
+        if self.status == self.Status.CANCELLED and not self.cancellation_reason.strip():
+            raise ValidationError({"cancellation_reason": "Un motif est obligatoire pour annuler une réunion."})
+        if self.status in self.ACTIVE_STATUSES and self.group_id:
+            active_exists = type(self).objects.filter(
+                group_id=self.group_id,
+                status__in=self.ACTIVE_STATUSES,
+            ).exclude(pk=self.pk).exists()
+            if active_exists:
+                raise ValidationError("Une autre réunion est encore active pour ce groupe. Finalisez-la ou annulez-la avant d’en proposer une nouvelle.")
         if self.status == self.Status.VALIDATED and not self.validated_at: self.validated_at = timezone.now()
+        if self.status == self.Status.CANCELLED and not self.cancelled_at: self.cancelled_at = timezone.now()
 
     def save(self, *args, **kwargs):
         if self.pk:
             previous = type(self).objects.get(pk=self.pk)
             allowed = {
-                self.Status.PROPOSED: {self.Status.PROPOSED, self.Status.ACCEPTED, self.Status.ALTERNATIVE_PROPOSED},
-                self.Status.ALTERNATIVE_PROPOSED: {self.Status.ALTERNATIVE_PROPOSED, self.Status.ACCEPTED, self.Status.PROPOSED},
-                self.Status.ACCEPTED: {self.Status.ACCEPTED, self.Status.REPORT_SUBMITTED},
+                self.Status.PROPOSED: {self.Status.PROPOSED, self.Status.ACCEPTED, self.Status.ALTERNATIVE_PROPOSED, self.Status.CANCELLED},
+                self.Status.ALTERNATIVE_PROPOSED: {self.Status.ALTERNATIVE_PROPOSED, self.Status.ACCEPTED, self.Status.PROPOSED, self.Status.CANCELLED},
+                self.Status.ACCEPTED: {self.Status.ACCEPTED, self.Status.REPORT_SUBMITTED, self.Status.CANCELLED},
                 self.Status.REPORT_SUBMITTED: {self.Status.REPORT_SUBMITTED, self.Status.REPORT_TO_CORRECT, self.Status.VALIDATED},
                 self.Status.REPORT_TO_CORRECT: {self.Status.REPORT_TO_CORRECT, self.Status.REPORT_SUBMITTED},
                 self.Status.VALIDATED: {self.Status.VALIDATED},
+                self.Status.CANCELLED: {self.Status.CANCELLED},
             }
+            if self.status == self.Status.CANCELLED and previous.status not in {
+                self.Status.PROPOSED,
+                self.Status.ALTERNATIVE_PROPOSED,
+                self.Status.ACCEPTED,
+                self.Status.CANCELLED,
+            }:
+                raise ValidationError("Une réunion ayant déjà fait l’objet d’un compte rendu ne peut pas être annulée.")
             if self.status not in allowed.get(previous.status, {previous.status}):
                 raise ValidationError(f"Transition de réunion interdite : {previous.get_status_display()} → {self.get_status_display()}.")
         self.full_clean()

@@ -755,3 +755,16 @@
   .pilot-retake-page .form-grid { grid-template-columns: 1fr; }
   .pilot-retake-page .field.full { grid-column: auto; }
 }
+
+/* Annulation explicite d’une réunion non tenue. */
+.meeting-cancel-form { display: grid; grid-template-columns: minmax(240px, 1fr) auto; align-items: end; gap: .75rem; margin-top: .75rem; padding: .8rem 0 0; border-top: 1px dashed #e6b8bf; }
+.meeting-cancel-form .field { min-width: 0; }
+.meeting-cancel-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.meeting-cancel-inline { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin-top: .55rem; }
+.meeting-cancel-inline input { min-width: 190px; border: 1px solid #e6b8bf; border-radius: .45rem; padding: .45rem .55rem; font: inherit; }
+.status.danger { background: #fff1f2; color: #b42336; }
+@media (max-width: 680px) {
+  .meeting-cancel-form { grid-template-columns: 1fr; }
+  .meeting-cancel-inline { width: 100%; }
+  .meeting-cancel-inline input { width: 100%; min-width: 0; }
+}

@@ -693,6 +693,10 @@ class TopicWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 302)
         meeting.refresh_from_db()
         self.assertEqual(meeting.status, ProjectMeeting.Status.ACCEPTED)
+        ProjectMeeting.objects.filter(pk=meeting.pk).update(
+            status=ProjectMeeting.Status.VALIDATED,
+            validated_at=timezone.now(),
+        )
         meeting = ProjectMeeting.objects.create(
             group=self.group,
             proposed_start=timezone.now() + timedelta(days=4),
