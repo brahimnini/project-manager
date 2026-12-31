@@ -737,3 +737,20 @@
 .tutor-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; padding: .7rem 0; border-top: 1px solid #e6edf5; }
 .tutor-history-row small { color: #627d98; }
 @media (max-width: 680px) { .campaign-scope-filter { display: block; } .campaign-scope-filter .button { margin-top: .7rem; } .tutor-history-row { grid-template-columns: 1fr; } }
+
+/* Soutenance de rattrapage : formulaire aligné sur les autres espaces du pilote. */
+.pilot-retake-page .form-panel { display: grid; gap: 1.25rem; }
+.pilot-retake-page .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.pilot-retake-page .field { display: grid; gap: .45rem; color: #243b53; font-size: .98rem; }
+.pilot-retake-page .field > label { font-weight: 700; }
+.pilot-retake-page .field.full { grid-column: 1 / -1; }
+.pilot-retake-page .field.full > label { font-size: 1rem; }
+.pilot-retake-page .field.full ul { display: grid; gap: .55rem; margin: .25rem 0 0; padding: 1rem 1.1rem; list-style: none; border: 1px solid #dbe5f1; border-radius: .7rem; background: #f8fafc; }
+.pilot-retake-page .field.full li label { display: flex; align-items: center; gap: .65rem; min-height: 1.8rem; color: #102a43; font-size: .98rem; font-weight: 600; }
+.pilot-retake-page .field.full li input { width: 1.05rem; height: 1.05rem; accent-color: #2563eb; }
+.pilot-retake-page .help-text { color: #627d98; font-size: .88rem; }
+.pilot-retake-page .form-note { font-size: .92rem; }
+@media (max-width: 680px) {
+  .pilot-retake-page .form-grid { grid-template-columns: 1fr; }
+  .pilot-retake-page .field.full { grid-column: auto; }
+}

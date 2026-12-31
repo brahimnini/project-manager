@@ -430,6 +430,13 @@ class PilotRetakeCreateForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["participants"].queryset = eligible_members if eligible_members is not None else GroupMembership.objects.none()
 
+        def participant_label(membership):
+            full_name = membership.user.get_full_name().strip()
+            username = membership.user.username
+            return f"{full_name} ({username})" if full_name else username
+
+        self.fields["participants"].label_from_instance = participant_label
+
     def clean(self):
         cleaned = super().clean()
         start = cleaned.get("starts_at")
