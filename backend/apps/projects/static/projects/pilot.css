@@ -326,12 +326,15 @@
 .attendance-options label { display: inline-flex; align-items: center; gap: .3rem; }
 .attendance-observation { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
 .meeting-documents { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e6edf5; }
-.document-download-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid #edf2f7; }
-.document-download-row > div { display: grid; gap: .2rem; }
-.document-download-row small { color: #627d98; }
+.document-download-row { display: grid; grid-template-columns: minmax(220px, .55fr) minmax(0, 1.45fr); gap: 1.25rem; align-items: start; padding: .9rem 0; border-bottom: 1px solid #edf2f7; }
+.document-download-info { display: grid; gap: .2rem; min-width: 0; }
+.document-download-info small { color: #627d98; }
+.document-download-review { display: grid; gap: .75rem; min-width: 0; }
+.deliverable-primary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.inline-action-form { display: inline-flex; margin: 0; }
 .standalone-documents { margin-top: 1.25rem; }
 @media (max-width: 980px) { .tutor-group-grid, .tutor-record-grid { grid-template-columns: 1fr; } }
-@media (max-width: 680px) { .tutor-detail-grid, .report-columns { grid-template-columns: 1fr; } .full-detail { grid-column: auto; } .attendance-row { grid-template-columns: 1fr; } .document-download-row { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 680px) { .tutor-detail-grid, .report-columns { grid-template-columns: 1fr; } .full-detail { grid-column: auto; } .attendance-row { grid-template-columns: 1fr; } .document-download-row { grid-template-columns: 1fr; } .deliverable-correction-form { grid-template-columns: 1fr; } }
 
 
 /* Relecture des comptes rendus par le pilote */
@@ -408,28 +411,23 @@
   font-size: .9rem;
 }
 
-.deliverable-review-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .55rem;
-  align-items: center;
-  margin-top: .65rem;
-}
-.deliverable-review-actions form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .45rem;
-  align-items: center;
+.deliverable-correction-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .65rem;
+  align-items: end;
 }
 .deliverable-review-comment {
-  width: min(100%, 520px);
-  min-height: 7rem;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 10rem;
   resize: vertical;
   padding: .65rem .75rem;
   border: 1px solid #cbd5e1;
   border-radius: .5rem;
   font: inherit;
   line-height: 1.45;
+  box-sizing: border-box;
 }
 
 
