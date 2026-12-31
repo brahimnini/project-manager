@@ -38,7 +38,7 @@
     </div>
     {% if not current_signature %}
     <form method="post" action="{% url 'jury-evaluation-sign' session.id %}" class="evaluation-sign-form">
-      {% csrf_token %}<button class="button secondary" type="submit">✓ Signer numériquement en mon nom</button>
+      {% csrf_token %}<button class="button primary" type="submit">✓ Signer numériquement en mon nom</button>
       <span class="form-note">Cette action enregistre votre identité et la date de signature.</span>
     </form>
     {% else %}<p class="success-note">Votre signature numérique est enregistrée le {{ current_signature.signed_at|date:"d/m/Y à H:i" }}.</p>{% endif %}
