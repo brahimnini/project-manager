@@ -761,10 +761,10 @@
 .meeting-cancel-form .field { min-width: 0; }
 .meeting-cancel-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .meeting-cancel-inline { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin-top: .55rem; }
-.meeting-cancel-inline input { min-width: 190px; border: 1px solid #e6b8bf; border-radius: .45rem; padding: .45rem .55rem; font: inherit; }
+.meeting-cancel-inline textarea { width: min(320px, 100%); min-height: 4.2rem; border: 1px solid #e6b8bf; border-radius: .45rem; padding: .45rem .55rem; font: inherit; resize: vertical; }
 .status.danger { background: #fff1f2; color: #b42336; }
 @media (max-width: 680px) {
   .meeting-cancel-form { grid-template-columns: 1fr; }
   .meeting-cancel-inline { width: 100%; }
-  .meeting-cancel-inline input { width: 100%; min-width: 0; }
+  .meeting-cancel-inline textarea { width: 100%; min-width: 0; }
 }
