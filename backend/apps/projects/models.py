@@ -34,6 +34,7 @@ class Campaign(models.Model):
     required_meetings = models.PositiveSmallIntegerField(default=3, verbose_name="Nombre de réunions obligatoires")
     defense_duration_minutes = models.PositiveSmallIntegerField(default=40, verbose_name="Durée de soutenance (minutes)")
     report_deadline_hours = models.PositiveSmallIntegerField(default=48, verbose_name="Rapport avant soutenance (heures)")
+    retake_passing_mark = models.DecimalField(max_digits=4, decimal_places=2, default=10, verbose_name="Seuil de réussite (sur 20)")
     group_creation_deadline = models.DateTimeField(null=True, blank=True, verbose_name="Date limite de création des groupes")
     subject_deadline = models.DateTimeField(null=True, blank=True, verbose_name="Date limite de définition des sujets")
     publication_deadline = models.DateTimeField(null=True, blank=True, verbose_name="Date de publication des résultats")
@@ -131,6 +132,12 @@ class ProjectGroup(models.Model):
     def is_complete(self): return self.member_count >= self.campaign.min_group_size
     @property
     def is_unanimously_confirmed(self): return self.member_count > 0 and self.members.filter(confirmed=True).count() == self.member_count
+    @property
+    def defense_session(self):
+        return self.defense_sessions.filter(kind=DefenseSession.Kind.NORMAL).first()
+    @property
+    def evaluation(self):
+        return self.evaluations.filter(session__kind=DefenseSession.Kind.NORMAL).first()
     def finalize_if_confirmed(self):
         self.synchronize_lifecycle()
 
@@ -324,6 +331,9 @@ class DeliverableSubmission(models.Model):
 
 
 class DefenseSession(models.Model):
+    class Kind(models.TextChoices):
+        NORMAL = "NORMAL", "Soutenance"
+        RETAKE = "RETAKE", "Soutenance de rattrapage"
     class Mode(models.TextChoices):
         ONSITE = "ONSITE", "Présentiel"
         REMOTE = "REMOTE", "Distanciel"
@@ -333,7 +343,8 @@ class DefenseSession(models.Model):
         SCHEDULED = "SCHEDULED", "Planifiée"
         PUBLISHED = "PUBLISHED", "Publiée"
         COMPLETED = "COMPLETED", "Terminée"
-    group = models.OneToOneField(ProjectGroup, on_delete=models.PROTECT, related_name="defense_session")
+    group = models.ForeignKey(ProjectGroup, on_delete=models.PROTECT, related_name="defense_sessions")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.NORMAL, verbose_name="Type de soutenance")
     starts_at = models.DateTimeField(verbose_name="Début")
     ends_at = models.DateTimeField(verbose_name="Fin")
     mode = models.CharField(max_length=10, choices=Mode.choices, default=Mode.ONSITE)
@@ -342,7 +353,9 @@ class DefenseSession(models.Model):
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.DRAFT)
     locked = models.BooleanField(default=False, verbose_name="Planning verrouillé")
     published_at = models.DateTimeField(null=True, blank=True, editable=False, verbose_name="Publiée le")
-    class Meta: ordering = ["starts_at", "group"]
+    class Meta:
+        ordering = ["starts_at", "group"]
+        constraints = [models.UniqueConstraint(fields=["group", "kind"], name="unique_group_defense_kind")]
     def clean(self):
         if self.ends_at <= self.starts_at: raise ValidationError({"ends_at": "La fin doit etre posterieure au debut."})
         if self.mode == self.Mode.ONSITE and not self.room: raise ValidationError({"room": "Indiquez une salle pour une soutenance en presentiel."})
@@ -375,7 +388,36 @@ class DefenseSession(models.Model):
         tutor = assignment.topic.tutor if assignment else None
         if tutor: DefenseJuryMember.objects.get_or_create(session=self, user=tutor, defaults={"role": DefenseJuryMember.Role.TUTOR})
         return result
-    def __str__(self): return f"Soutenance - {self.group} - {self.starts_at:%d/%m/%Y %H:%M}"
+    @property
+    def is_retake(self): return self.kind == self.Kind.RETAKE
+    def participant_memberships(self):
+        if self.is_retake:
+            return self.participants.select_related("membership__user").order_by("membership__joined_at")
+        return self.group.members.select_related("user").order_by("joined_at")
+    def participant_users(self):
+        if self.is_retake:
+            return get_user_model().objects.filter(defense_session_participations__session=self).distinct()
+        return get_user_model().objects.filter(groupmembership__group=self.group).distinct()
+    def __str__(self):
+        label = "Soutenance de rattrapage" if self.is_retake else "Soutenance"
+        return f"{label} - {self.group} - {self.starts_at:%d/%m/%Y %H:%M}"
+
+
+class DefenseSessionParticipant(models.Model):
+    session = models.ForeignKey(DefenseSession, on_delete=models.CASCADE, related_name="participants")
+    membership = models.ForeignKey(GroupMembership, on_delete=models.PROTECT, related_name="defense_session_participations")
+    class Meta:
+        ordering = ["session", "membership__joined_at"]
+        constraints = [models.UniqueConstraint(fields=["session", "membership"], name="unique_defense_session_participant")]
+    def clean(self):
+        if self.session_id and self.session.kind != DefenseSession.Kind.RETAKE:
+            raise ValidationError("Seuls les étudiants d’une soutenance de rattrapage doivent être listés comme participants.")
+        if self.session_id and self.membership_id and self.session.group_id != self.membership.group_id:
+            raise ValidationError("Le participant doit appartenir au groupe de la soutenance.")
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+    def __str__(self): return f"{self.membership.user} - {self.session}"
 
 
 class DefenseJuryMember(models.Model):
@@ -421,7 +463,8 @@ class EvaluationSheet(models.Model):
         SUBMITTED = "SUBMITTED", "Soumise"
         VALIDATED = "VALIDATED", "Validée définitivement"
 
-    group = models.OneToOneField(ProjectGroup, on_delete=models.PROTECT, related_name="evaluation", verbose_name="Groupe")
+    group = models.ForeignKey(ProjectGroup, on_delete=models.PROTECT, related_name="evaluations", verbose_name="Groupe")
+    session = models.ForeignKey(DefenseSession, on_delete=models.PROTECT, related_name="evaluation_sheets", null=True, blank=True, verbose_name="Soutenance")
     oral_a = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True, verbose_name="Oral A")
     oral_b = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True, verbose_name="Oral B")
     report_a = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True, verbose_name="Rapport A")
@@ -436,7 +479,8 @@ class EvaluationSheet(models.Model):
     published_at = models.DateTimeField(null=True, blank=True, editable=False, verbose_name="Publiée le")
 
     class Meta:
-        ordering = ["group"]
+        ordering = ["group", "session"]
+        constraints = [models.UniqueConstraint(fields=["session"], condition=models.Q(session__isnull=False), name="unique_evaluation_per_defense_session")]
 
     @property
     def collective_grade(self):
@@ -453,6 +497,10 @@ class EvaluationSheet(models.Model):
         return (oral * campaign.final_oral_weight + report * campaign.final_report_weight + technical * campaign.final_technical_weight) / Decimal(final_denominator)
 
     def clean(self):
+        if self.group_id and self.session_id and self.session.group_id != self.group_id:
+            raise ValidationError({"session": "La fiche doit correspondre au même groupe que la soutenance."})
+        if self.group_id and not self.session_id:
+            self.session = self.group.defense_session
         grades = (self.oral_a, self.oral_b, self.report_a, self.report_b, self.technical_a, self.technical_b)
         for field_name, value in zip(("oral_a", "oral_b", "report_a", "report_b", "technical_a", "technical_b"), grades):
             if value is not None and not (Decimal("0") <= value <= Decimal("20")):
@@ -476,11 +524,13 @@ class EvaluationSheet(models.Model):
             return self
         self.published_at = timezone.now()
         type(self).objects.filter(pk=self.pk).update(published_at=self.published_at)
-        DefenseSession.objects.filter(group=self.group).update(
-            status=DefenseSession.Status.COMPLETED,
-            locked=True,
-        )
-        recipients = get_user_model().objects.filter(groupmembership__group=self.group).distinct()
+        session = self.session or self.group.defense_session
+        if session:
+            DefenseSession.objects.filter(pk=session.pk).update(
+                status=DefenseSession.Status.COMPLETED,
+                locked=True,
+            )
+        recipients = self.session.participant_users() if self.session else get_user_model().objects.filter(groupmembership__group=self.group).distinct()
         Notification.objects.bulk_create([
             Notification(
                 recipient=user,

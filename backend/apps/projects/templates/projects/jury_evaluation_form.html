@@ -12,7 +12,7 @@
 {% include "projects/_messages.html" %}
   {% include "projects/_sidebar.html" with sidebar_role="jury" sidebar_active="jury-workspace" %}
   <main class="pilot-main">
-    <header class="topbar"><div><p class="eyebrow">FICHE D’ÉVALUATION</p><h1>{{ session.group }}</h1><p class="muted">{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }}{% if session.room %} · {{ session.room }}{% endif %}</p></div><a class="button secondary" href="/jury/">← Retour aux soutenances</a>{% include "projects/_user_menu.html" %}</header>
+    <header class="topbar"><div><p class="eyebrow">FICHE D’ÉVALUATION</p><h1>{{ session.group }}{% if session.is_retake %} — Rattrapage{% endif %}</h1><p class="muted">{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }}{% if session.room %} · {{ session.room }}{% endif %}</p></div><a class="button secondary" href="/jury/">← Retour aux soutenances</a>{% include "projects/_user_menu.html" %}</header>
     <form method="post" class="settings-form panel">
       {% csrf_token %}
       {% if form.errors %}<div class="form-errors">Vérifiez les champs signalés avant de soumettre la fiche.</div>{% endif %}

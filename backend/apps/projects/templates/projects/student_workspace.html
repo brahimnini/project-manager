@@ -96,7 +96,7 @@
           <div class="role-row" id="defense-{{ session.pk }}">
             <span class="action-icon">▣</span>
             <div>
-              <strong>{{ session.group }}</strong>
+              <strong>{{ session.group }}{% if session.is_retake %} <span class="status warning">Rattrapage</span>{% endif %}</strong>
               <small>{{ session.starts_at|date:"d/m/Y à H:i" }} – {{ session.ends_at|date:"H:i" }} · {{ session.get_mode_display }}{% if session.room %} · {{ session.room }}{% endif %}</small>
               <small>Jury : {% for member in session.jury_members.all %}{{ member.user.get_full_name|default:member.user.username }}{% if member.is_evaluation_responsible %} (responsable){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Aucun membre désigné{% endfor %}</small>
             </div>

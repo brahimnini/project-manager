@@ -80,7 +80,7 @@ class CampaignAdmin(admin.ModelAdmin):
     search_fields = ("name", "promotion", "academic_year")
     fieldsets = (
         ("Identification", {"fields": ("name", "programme", "academic_year", "promotion", "default_language")}),
-        ("Parametres pedagogiques", {"fields": ("min_group_size", "max_group_size", "required_meetings", "defense_duration_minutes", "report_deadline_hours", "oral_a_weight", "oral_b_weight", "report_a_weight", "report_b_weight", "technique_a_weight", "technique_b_weight", "final_oral_weight", "final_report_weight", "final_technical_weight")}),
+        ("Parametres pedagogiques", {"fields": ("min_group_size", "max_group_size", "required_meetings", "defense_duration_minutes", "report_deadline_hours", "retake_passing_mark", "oral_a_weight", "oral_b_weight", "report_a_weight", "report_b_weight", "technique_a_weight", "technique_b_weight", "final_oral_weight", "final_report_weight", "final_technical_weight")}),
         ("Calendrier de la campagne", {"fields": ("start_date", "group_creation_deadline", "subject_deadline", "defense_period_start", "defense_period_end", "publication_deadline", "archived_at")}),
     )
 

@@ -1,0 +1,24 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Créer une soutenance de rattrapage | {{ platform_name }}</title><link rel="stylesheet" href="{% static 'projects/pilot.css' %}"></head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+{% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-post-defense" %}
+<main class="pilot-main">
+  <header class="topbar"><div><p class="eyebrow">RATTRAPAGE</p><h1>Créer une soutenance de rattrapage</h1><p class="muted">Le groupe reste inchangé. Sélectionnez uniquement les étudiants concernés par le rattrapage.</p></div><div class="top-actions"><a class="button secondary" href="{% url 'pilot-post-defense' %}">← Retour à l’après-soutenance</a>{% include "projects/_user_menu.html" %}</div></header>
+  <section class="panel">
+    <div class="panel-heading"><div><p class="eyebrow">SOUTENANCE INITIALE</p><h2>{{ session.group }}</h2><p class="muted">{{ session.starts_at|date:'d/m/Y à H:i' }} – {{ session.ends_at|date:'H:i' }} · {{ session.get_status_display }}</p></div><span class="status warning">Rattrapage à préparer</span></div>
+    <p class="formula-help">La sélection est préremplie avec les étudiants dont la note finale individuelle est inférieure au seuil de réussite. Vous pouvez confirmer ou ajuster cette sélection.</p>
+    {% if evaluation %}<p class="muted">Note collective : {{ evaluation.collective_grade|floatformat:2 }} / 20 · les ajustements individuels sont pris en compte.</p>{% endif %}
+  </section>
+  <form method="post" class="panel form-panel">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="field full"><label>{{ form.participants.label }}</label>{{ form.participants }}{% for error in form.participants.errors %}<small class="error">{{ error }}</small>{% endfor %}<small class="help-text">Le groupe et son projet ne sont pas modifiés.</small></div>
+    <div class="form-grid"><div class="field">{{ form.starts_at.label_tag }}{{ form.starts_at }}{{ form.starts_at.errors }}</div><div class="field">{{ form.ends_at.label_tag }}{{ form.ends_at }}{{ form.ends_at.errors }}</div><div class="field">{{ form.mode.label_tag }}{{ form.mode }}{{ form.mode.errors }}</div><div class="field">{{ form.room.label_tag }}{{ form.room }}{{ form.room.errors }}</div><div class="field full">{{ form.meeting_url.label_tag }}{{ form.meeting_url }}{{ form.meeting_url.errors }}</div></div>
+    <div class="form-actions"><a class="button secondary" href="{% url 'pilot-post-defense' %}">Annuler</a><button class="button primary" type="submit">Créer la soutenance de rattrapage</button></div>
+  </form>
+</main>
+</body>
+</html>

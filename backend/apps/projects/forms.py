@@ -5,7 +5,7 @@ from django.forms import DateInput, DateTimeInput, NumberInput, TimeInput
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import ApplicationSetting, Campaign, CampaignMembership, DefenseSession, DeliverableDefinition, EvaluationAdjustment, EvaluationSheet, MeetingDefinition, PedagogicalDocument, PlatformMembership, ProjectGroup, Topic, UserProfile, UserRoleDeclaration
+from .models import ApplicationSetting, Campaign, CampaignMembership, GroupMembership, DefenseSession, DeliverableDefinition, EvaluationAdjustment, EvaluationSheet, MeetingDefinition, PedagogicalDocument, PlatformMembership, ProjectGroup, Topic, UserProfile, UserRoleDeclaration
 
 def _configure_limit_pair(form, checkbox_name, value_name):
     form.fields[checkbox_name].widget.attrs.update({
@@ -49,7 +49,7 @@ class PilotPedagogicalDocumentForm(forms.ModelForm):
 class CampaignForm(forms.ModelForm):
     class Meta:
         model = Campaign
-        fields = ("name", "programme", "academic_year", "promotion", "default_language", "min_group_size", "max_group_size", "required_meetings", "defense_duration_minutes", "report_deadline_hours", "oral_a_weight", "oral_b_weight", "report_a_weight", "report_b_weight", "technique_a_weight", "technique_b_weight", "final_oral_weight", "final_report_weight", "final_technical_weight", "start_date", "group_creation_deadline", "subject_deadline", "defense_period_start", "defense_period_end", "publication_deadline", "archived_at")
+        fields = ("name", "programme", "academic_year", "promotion", "default_language", "min_group_size", "max_group_size", "required_meetings", "defense_duration_minutes", "report_deadline_hours", "retake_passing_mark", "oral_a_weight", "oral_b_weight", "report_a_weight", "report_b_weight", "technique_a_weight", "technique_b_weight", "final_oral_weight", "final_report_weight", "final_technical_weight", "start_date", "group_creation_deadline", "subject_deadline", "defense_period_start", "defense_period_end", "publication_deadline", "archived_at")
         widgets = {"start_date": DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "group_creation_deadline": DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "subject_deadline": DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "defense_period_start": DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "defense_period_end": DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "publication_deadline": DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "archived_at": DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "programme": forms.TextInput(attrs={"placeholder": "Ex. Bachelor 1, MSc Cybersécurité, Formation continue"}), "promotion": forms.TextInput(attrs={"placeholder": "Ex. Alternants 2027, Promotion septembre"})}
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -401,8 +401,52 @@ class PilotDefenseCreateForm(PilotDefenseSessionForm):
         super().__init__(*args, **kwargs)
         self.fields["group"].queryset = ProjectGroup.objects.filter(
             campaign__in=campaigns if campaigns is not None else Campaign.objects.none(),
-            defense_session__isnull=True,
+        ).exclude(
+            defense_sessions__kind=DefenseSession.Kind.NORMAL,
         ).select_related("campaign").order_by("campaign", "identifier")
+
+
+class PilotRetakeCreateForm(forms.Form):
+    participants = forms.ModelMultipleChoiceField(
+        queryset=GroupMembership.objects.none(),
+        label="Étudiants concernés",
+        widget=forms.CheckboxSelectMultiple,
+    )
+    starts_at = forms.DateTimeField(
+        label="Début",
+        input_formats=["%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M", "%d/%m/%Y %H:%M:%S"],
+        widget=DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+    )
+    ends_at = forms.TimeField(
+        label="Fin",
+        input_formats=["%H:%M", "%H:%M:%S"],
+        widget=TimeInput(attrs={"type": "time"}, format="%H:%M"),
+    )
+    mode = forms.ChoiceField(label="Mode", choices=DefenseSession.Mode.choices)
+    room = forms.CharField(label="Salle", required=False, widget=forms.TextInput(attrs={"placeholder": "Salle ou campus"}))
+    meeting_url = forms.URLField(label="Lien de visioconférence", required=False, widget=forms.URLInput(attrs={"placeholder": "Lien Teams ou visioconférence"}))
+
+    def __init__(self, *args, eligible_members=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["participants"].queryset = eligible_members if eligible_members is not None else GroupMembership.objects.none()
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("starts_at")
+        end_time = cleaned.get("ends_at")
+        if start and end_time:
+            local_start = timezone.localtime(start) if timezone.is_aware(start) else start
+            combined = datetime.combine(local_start.date(), end_time)
+            if timezone.is_aware(start):
+                combined = timezone.make_aware(combined, timezone.get_current_timezone())
+            if combined <= start:
+                self.add_error("ends_at", "L’heure de fin doit être postérieure à l’heure de début.")
+            cleaned["ends_at"] = combined
+        if cleaned.get("mode") == DefenseSession.Mode.ONSITE and not (cleaned.get("room") or "").strip():
+            self.add_error("room", "Indiquez une salle pour une soutenance en présentiel.")
+        if cleaned.get("mode") == DefenseSession.Mode.REMOTE and not cleaned.get("meeting_url"):
+            self.add_error("meeting_url", "Indiquez un lien pour une soutenance à distance.")
+        return cleaned
 
 
 class ProfileUserForm(forms.ModelForm):

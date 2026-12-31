@@ -111,7 +111,7 @@
       </article>
       <article class="panel">
         <div class="panel-heading"><div><p class="eyebrow">AGENDA</p><h2>Prochaines soutenances</h2></div><a class="icon-button" href="/pilot/defenses/" title="Voir le planning" aria-label="Voir le planning">↗</a></div>
-        <div class="agenda-list">{% for defense in upcoming_defenses %}<div class="agenda-item"><time>{{ defense.starts_at|date:"d M" }}<b>{{ defense.starts_at|date:"H:i" }}</b></time><div><strong>{{ defense.group }}</strong><span>{{ defense.room|default:"Distanciel" }}</span></div></div>{% empty %}<p class="empty-state">Aucune soutenance programmée.</p>{% endfor %}</div>
+        <div class="agenda-list">{% for defense in upcoming_defenses %}<div class="agenda-item"><time>{{ defense.starts_at|date:"d M" }}<b>{{ defense.starts_at|date:"H:i" }}</b></time><div><strong>{{ defense.group }}{% if defense.is_retake %} <span class="status warning">Rattrapage</span>{% endif %}</strong><span>{{ defense.room|default:"Distanciel" }}</span></div></div>{% empty %}<p class="empty-state">Aucune soutenance programmée.</p>{% endfor %}</div>
       </article>
     </section>
   </main>

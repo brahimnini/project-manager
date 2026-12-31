@@ -1,0 +1,60 @@
+from datetime import date, timedelta
+
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.utils import timezone
+
+from apps.projects.models import Campaign, CampaignMembership, DefenseSession, DefenseSessionParticipant, GroupMembership, ProjectGroup
+
+
+class RetakeDefenseTests(TestCase):
+    def setUp(self):
+        self.campaign = Campaign.objects.create(
+            name="Campagne rattrapage",
+            programme=Campaign.Programme.BACHELOR,
+            academic_year="2099",
+            promotion="TEST",
+            start_date=date.today(),
+            min_group_size=1,
+            max_group_size=3,
+        )
+        self.users = [User.objects.create_user(username=f"student-{index}") for index in range(3)]
+        for user in self.users:
+            CampaignMembership.objects.create(user=user, campaign=self.campaign, role=CampaignMembership.Role.STUDENT)
+        self.group = ProjectGroup.objects.create(campaign=self.campaign)
+        self.memberships = [GroupMembership.objects.create(group=self.group, user=user, confirmed=True) for user in self.users]
+
+    def test_retake_keeps_group_and_accepts_a_subset_of_members(self):
+        start = timezone.now() + timedelta(days=10)
+        normal = DefenseSession.objects.create(group=self.group, starts_at=start, ends_at=start + timedelta(minutes=40), room="A1")
+        retake = DefenseSession.objects.create(
+            group=self.group,
+            kind=DefenseSession.Kind.RETAKE,
+            starts_at=start + timedelta(days=2),
+            ends_at=start + timedelta(days=2, minutes=40),
+            room="A2",
+        )
+        DefenseSessionParticipant.objects.create(session=retake, membership=self.memberships[0])
+        DefenseSessionParticipant.objects.create(session=retake, membership=self.memberships[2])
+
+        self.assertEqual(normal.group_id, retake.group_id)
+        self.assertEqual(retake.participants.count(), 2)
+        self.assertEqual({item.membership_id for item in retake.participants.all()}, {self.memberships[0].pk, self.memberships[2].pk})
+
+    def test_only_one_retake_is_allowed_for_a_group(self):
+        start = timezone.now() + timedelta(days=10)
+        DefenseSession.objects.create(group=self.group, starts_at=start, ends_at=start + timedelta(minutes=40), room="A1")
+        DefenseSession.objects.create(group=self.group, kind=DefenseSession.Kind.RETAKE, starts_at=start + timedelta(days=2), ends_at=start + timedelta(days=2, minutes=40), room="A2")
+        with self.assertRaises(Exception):
+            DefenseSession.objects.create(group=self.group, kind=DefenseSession.Kind.RETAKE, starts_at=start + timedelta(days=3), ends_at=start + timedelta(days=3, minutes=40), room="A3")
+
+    def test_participant_must_belong_to_the_same_group(self):
+        other_group = ProjectGroup.objects.create(campaign=self.campaign)
+        outsider = User.objects.create_user(username="outsider")
+        CampaignMembership.objects.create(user=outsider, campaign=self.campaign, role=CampaignMembership.Role.STUDENT)
+        other_member = GroupMembership.objects.create(group=other_group, user=outsider, confirmed=True)
+        start = timezone.now() + timedelta(days=10)
+        retake = DefenseSession.objects.create(group=self.group, kind=DefenseSession.Kind.RETAKE, starts_at=start, ends_at=start + timedelta(minutes=40), room="A1")
+        with self.assertRaises(ValidationError):
+            DefenseSessionParticipant.objects.create(session=retake, membership=other_member)

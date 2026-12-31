@@ -35,8 +35,8 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from xml.sax.saxutils import escape as xml_escape
 
 from .audit import record_audit
-from .forms import ApplicationSettingForm, DefensePlanningForm, CampaignForm, JuryEvaluationForm, JuryEvaluationAdjustmentForm, ProfileUserForm, ProfileForm, PilotCampaignMembershipForm, PilotAssignmentForm, PilotUserCreationForm, PilotReplacementForm, PilotRoleUserCreationForm, PilotRoleAssignmentForm, PilotExistingTutorForm, PilotExistingRoleAttachmentForm, PilotUsersImportForm, StudentGroupCreationForm, StudentMeetingProposalForm, StudentMeetingReportForm, StudentDeliverableSubmissionForm, PilotMeetingDefinitionForm, PilotDeliverableDefinitionForm, PilotMeetingReportForm, StudentTopicEditForm, StudentTopicProposalForm, TutorMeetingRecordForm, TutorTopicForm, PilotDefenseSessionForm, PilotDefenseCreateForm, PilotPedagogicalDocumentForm, PlatformAssistantAssignmentForm
-from .models import ApplicationSetting, Campaign, CampaignMembership, DeliverableDefinition, UserProfile, UserRoleDeclaration, DefenseSession, EvaluationAdjustment, EvaluationSheet, GroupMembership, MeetingAttendance, MeetingDefinition, PlatformMembership, ProjectGroup, ProjectMeeting, DeliverableSubmission, DefenseJuryMember, Topic, TopicAssignment, TopicReservation, TopicSelectionConfirmation, Notification, PedagogicalDocument, DocumentReadConfirmation, EvaluationDocument, EvaluationSignature, AuditEvent
+from .forms import ApplicationSettingForm, DefensePlanningForm, CampaignForm, JuryEvaluationForm, JuryEvaluationAdjustmentForm, ProfileUserForm, ProfileForm, PilotCampaignMembershipForm, PilotAssignmentForm, PilotUserCreationForm, PilotReplacementForm, PilotRoleUserCreationForm, PilotRoleAssignmentForm, PilotExistingTutorForm, PilotExistingRoleAttachmentForm, PilotUsersImportForm, StudentGroupCreationForm, StudentMeetingProposalForm, StudentMeetingReportForm, StudentDeliverableSubmissionForm, PilotMeetingDefinitionForm, PilotDeliverableDefinitionForm, PilotMeetingReportForm, StudentTopicEditForm, StudentTopicProposalForm, TutorMeetingRecordForm, TutorTopicForm, PilotDefenseSessionForm, PilotDefenseCreateForm, PilotRetakeCreateForm, PilotPedagogicalDocumentForm, PlatformAssistantAssignmentForm
+from .models import ApplicationSetting, Campaign, CampaignMembership, DeliverableDefinition, UserProfile, UserRoleDeclaration, DefenseSession, EvaluationAdjustment, EvaluationSheet, GroupMembership, MeetingAttendance, MeetingDefinition, PlatformMembership, ProjectGroup, ProjectMeeting, DeliverableSubmission, DefenseJuryMember, DefenseSessionParticipant, Topic, TopicAssignment, TopicReservation, TopicSelectionConfirmation, Notification, PedagogicalDocument, DocumentReadConfirmation, EvaluationDocument, EvaluationSignature, AuditEvent
 
 
 @login_required(login_url="/login/")
@@ -245,16 +245,16 @@ def _render_personal_dashboard(request):
             queryset=TopicAssignment.objects.select_related("topic__tutor"),
         ),
         Prefetch(
-            "defense_session__jury_members",
+            "defense_sessions__jury_members",
             queryset=DefenseJuryMember.objects.select_related("user"),
         ),
     ))
     for assistant_group in assistant_groups:
         assignment = next(iter(assistant_group.topic_assignments.all()), None)
         assistant_group.assigned_tutor = assignment.topic.tutor if assignment and assignment.topic.tutor_id else None
-        try:
+        if assistant_group.defense_session:
             assistant_group.assigned_jury_members = list(assistant_group.defense_session.jury_members.all())
-        except DefenseSession.DoesNotExist:
+        else:
             assistant_group.assigned_jury_members = []
     assistant_campaigns = Campaign.objects.filter(
         memberships__user=user,
@@ -279,7 +279,9 @@ def _render_personal_dashboard(request):
     student_defense_sessions = DefenseSession.objects.filter(
         group__in=student_groups,
         status__in=[DefenseSession.Status.PUBLISHED, DefenseSession.Status.COMPLETED],
-    ).select_related("group", "group__campaign").order_by("starts_at")
+    ).filter(
+        Q(kind=DefenseSession.Kind.NORMAL) | Q(kind=DefenseSession.Kind.RETAKE, participants__membership__user=user)
+    ).distinct().select_related("group", "group__campaign").order_by("starts_at")
     jury_sessions = DefenseSession.objects.filter(
         jury_members__user=user,
         ends_at__gt=timezone.now(),
@@ -1256,7 +1258,9 @@ def student_workspace(request):
         DefenseSession.objects.filter(
             group__in=groups,
             status__in=[DefenseSession.Status.PUBLISHED, DefenseSession.Status.COMPLETED],
-        ).select_related("group", "group__campaign").prefetch_related("jury_members__user").order_by("starts_at")
+        ).filter(
+            Q(kind=DefenseSession.Kind.NORMAL) | Q(kind=DefenseSession.Kind.RETAKE, participants__membership__user=request.user)
+        ).distinct().select_related("group", "group__campaign").prefetch_related("jury_members__user").order_by("starts_at")
     )
     meeting_groups = groups.filter(
         Q(topic_assignments__topic__tutor__isnull=False)
@@ -1864,11 +1868,11 @@ def jury_workspace(request):
     historical_memberships = CampaignMembership.objects.filter(user=request.user, campaign__in=scope["historical"], role__in=[CampaignMembership.Role.JURY_MEMBER, CampaignMembership.Role.TUTOR]).select_related("campaign")
     sessions = assigned_sessions.filter(group__campaign__in=scope["visible"])
     historical_sessions = assigned_sessions.filter(group__campaign__in=scope["historical"])
-    all_evaluations = EvaluationSheet.objects.filter(group__defense_session__jury_members__user=request.user, group__campaign__in=scope["all"]).select_related("group", "group__campaign").distinct()
+    all_evaluations = EvaluationSheet.objects.filter(session__jury_members__user=request.user, group__campaign__in=scope["all"]).select_related("group", "group__campaign").distinct()
     evaluations = all_evaluations.filter(group__campaign__in=scope["visible"])
-    evaluation_by_group = {evaluation.group_id: evaluation for evaluation in all_evaluations}
+    evaluation_by_session = {evaluation.session_id: evaluation for evaluation in all_evaluations}
     for session in list(sessions) + list(historical_sessions):
-        session.assigned_evaluation = evaluation_by_group.get(session.group_id)
+        session.assigned_evaluation = evaluation_by_session.get(session.pk)
         session.is_evaluation_responsible = session.jury_members.filter(user=request.user, is_evaluation_responsible=True).exists()
     return render(request, "projects/jury_workspace.html", {
         "memberships": memberships,
@@ -1878,7 +1882,7 @@ def jury_workspace(request):
         "campaign_filter_options": scope["all"],
         "selected_campaign_id": scope["selected_id"],
         "evaluations": evaluations,
-        "evaluation_by_group": evaluation_by_group,
+        "evaluation_by_group": evaluation_by_session,
         "pending_evaluations": evaluations.exclude(status=EvaluationSheet.Status.VALIDATED).count(),
     })
 
@@ -1893,19 +1897,20 @@ def jury_evaluation(request, session_id):
     is_responsible = session.jury_members.filter(
         user=request.user, is_evaluation_responsible=True
     ).exists()
-    try:
+    evaluation = EvaluationSheet.objects.filter(session=session).first()
+    if evaluation is None and session.kind == DefenseSession.Kind.NORMAL:
         evaluation = session.group.evaluation
-    except EvaluationSheet.DoesNotExist:
-        evaluation = None
     def build_adjustment_rows(current_evaluation):
         if current_evaluation is None or not current_evaluation.pk:
             return []
         existing = {a.student_id: a for a in current_evaluation.adjustments.select_related("student")}
         rows = []
         seen = set()
-        for membership in session.group.members.select_related("user"):
-            rows.append({"student": membership.user, "adjustment": existing.get(membership.user_id)})
-            seen.add(membership.user_id)
+        memberships = session.participant_memberships() if session.is_retake else session.group.members.select_related("user")
+        for membership in memberships:
+            user = membership.membership.user if session.is_retake else membership.user
+            rows.append({"student": user, "adjustment": existing.get(user.pk)})
+            seen.add(user.pk)
         for adjustment in existing.values():
             if adjustment.student_id not in seen:
                 rows.append({"student": adjustment.student, "adjustment": adjustment})
@@ -1925,7 +1930,7 @@ def jury_evaluation(request, session_id):
             **document_context,
         })
     if evaluation is None:
-        evaluation = EvaluationSheet(group=session.group)
+        evaluation = EvaluationSheet(group=session.group, session=session)
     if request.method == "POST":
         action = request.POST.get("action", "draft")
         if action == "sign_evaluation":
@@ -1979,11 +1984,13 @@ def jury_evaluation(request, session_id):
         if form.is_valid():
             saved = form.save(commit=False)
             saved.group = session.group
+            saved.session = session
             saved.status = evaluation.status
             saved.save()
             if action == "submit" and not was_submitted:
-                title = "Fiche d’évaluation soumise"
-                message = f"La fiche d’évaluation du groupe {session.group} a été soumise par le jury et doit être validée."
+                retake_label = " de rattrapage" if session.is_retake else ""
+                title = f"Fiche d’évaluation{retake_label} soumise"
+                message = f"La fiche d’évaluation{retake_label} du groupe {session.group} a été soumise par le jury et doit être validée."
                 link = reverse("pilot-evaluation-detail", kwargs={"evaluation_id": saved.pk})
                 pilot_ids = set(CampaignMembership.objects.filter(
                     campaign=session.group.campaign,
@@ -2111,6 +2118,7 @@ def _build_evaluation_pdf(evaluation, session):
     members = list(evaluation.group.members.select_related("user").order_by("user__last_name", "user__first_name"))
     jury_members = list(session.jury_members.select_related("user").order_by("role", "user__last_name", "user__first_name"))
     assignment = session.group.topic_assignments.select_related("topic__tutor").first()
+    evaluation_title = "Fiche d'évaluation — Rattrapage" if session.is_retake else "Fiche d'évaluation finale"
     topic = assignment.topic if assignment else None
     signatures = {
         signature.signer_id: signature
@@ -2197,13 +2205,13 @@ def _build_evaluation_pdf(evaluation, session):
         leftMargin=34,
         topMargin=36,
         bottomMargin=38,
-        title=f"Fiche d'évaluation - {evaluation.group}",
+        title=f"{evaluation_title} - {evaluation.group}",
         author=organization_name,
     )
     story = [
         _evaluation_pdf_paragraph(organization_label, styles["EvaluationSubtitle"]),
         _evaluation_pdf_paragraph(
-            "Fiche d'évaluation finale",
+            evaluation_title,
             styles["EvaluationTitle"],
         ),
         _evaluation_pdf_paragraph(
@@ -2231,7 +2239,7 @@ def _build_evaluation_pdf(evaluation, session):
         [
             _evaluation_pdf_paragraph("Soutenance", styles["EvaluationCellBold"]),
             _evaluation_pdf_paragraph(
-                f"{timezone.localtime(session.starts_at):%d/%m/%Y à %H:%M} - {timezone.localtime(session.ends_at):%H:%M}",
+                f"{session.get_kind_display()} · {timezone.localtime(session.starts_at):%d/%m/%Y à %H:%M} - {timezone.localtime(session.ends_at):%H:%M}",
                 styles["EvaluationCell"],
             ),
             _evaluation_pdf_paragraph("Modalité", styles["EvaluationCellBold"]),
@@ -2469,7 +2477,7 @@ def _build_evaluation_pdf(evaluation, session):
         canvas.line(document.leftMargin, 27, A4[0] - document.rightMargin, 27)
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor("#627d98"))
-        canvas.drawString(document.leftMargin, 16, f"{organization_label} - Fiche d'évaluation")
+        canvas.drawString(document.leftMargin, 16, f"{organization_label} - {evaluation_title}")
         canvas.drawRightString(A4[0] - document.rightMargin, 16, f"Page {canvas.getPageNumber()}")
         canvas.restoreState()
 
@@ -2480,7 +2488,7 @@ def _build_evaluation_pdf(evaluation, session):
 @login_required(login_url="/login/")
 def jury_evaluation_pdf(request, session_id):
     session = get_object_or_404(DefenseSession, pk=session_id, jury_members__user=request.user)
-    evaluation = get_object_or_404(EvaluationSheet, group=session.group)
+    evaluation = get_object_or_404(EvaluationSheet, session=session)
     content = _build_evaluation_pdf(evaluation, session)
     next_version = (
         EvaluationDocument.objects.filter(
@@ -2494,7 +2502,10 @@ def jury_evaluation_pdf(request, session_id):
         uploaded_by=request.user,
         file=ContentFile(
             content,
-            name=f"fiche-evaluation-{evaluation.group.identifier or evaluation.group.pk}-v{next_version}.pdf",
+            name=(
+                f"fiche-evaluation-{evaluation.group.identifier or evaluation.group.pk}"
+                f"{'-rattrapage' if session.is_retake else ''}-v{next_version}.pdf"
+            ),
         ),
     )
     record_audit(request.user, "EVALUATION_PDF_GENERATED", evaluation, campaign=evaluation.group.campaign)
@@ -2510,7 +2521,7 @@ def jury_evaluation_pdf(request, session_id):
 @login_required(login_url="/login/")
 def jury_evaluation_upload_signed(request, session_id):
     session = get_object_or_404(DefenseSession, pk=session_id, jury_members__user=request.user)
-    evaluation = get_object_or_404(EvaluationSheet, group=session.group)
+    evaluation = get_object_or_404(EvaluationSheet, session=session)
     if request.method != "POST":
         return redirect("jury-evaluation", session_id=session.pk)
     uploaded_file = request.FILES.get("signed_file")
@@ -2539,8 +2550,9 @@ def jury_evaluation_upload_signed(request, session_id):
         campaign=evaluation.group.campaign,
         role=CampaignMembership.Role.ASSISTANT,
     ).values_list("user_id", flat=True))
-    title = "Fiche d'évaluation signée déposée"
-    message = f"Une fiche d'évaluation signée du groupe {evaluation.group} a été déposée."
+    retake_label = " de rattrapage" if evaluation.session and evaluation.session.is_retake else ""
+    title = f"Fiche d'évaluation{retake_label} signée déposée"
+    message = f"Une fiche d'évaluation{retake_label} signée du groupe {evaluation.group} a été déposée."
     notifications = [
         Notification(
             recipient_id=user_id,
@@ -2562,7 +2574,7 @@ def jury_evaluation_upload_signed(request, session_id):
 @login_required(login_url="/login/")
 def jury_evaluation_sign(request, session_id):
     session = get_object_or_404(DefenseSession, pk=session_id, jury_members__user=request.user)
-    evaluation = get_object_or_404(EvaluationSheet, group=session.group)
+    evaluation = get_object_or_404(EvaluationSheet, session=session)
     if request.method == "POST":
         if not EvaluationDocument.objects.filter(
             evaluation=evaluation, kind=EvaluationDocument.Kind.GENERATED
@@ -2747,8 +2759,8 @@ def _campaign_has_operations(campaign):
         campaign.topics.exists(),
         campaign.meeting_definitions.exists(),
         campaign.deliverable_definitions.exists(),
-        campaign.defense_sessions.exists(),
-        campaign.evaluations.exists(),
+        DefenseSession.objects.filter(group__campaign=campaign).exists(),
+        EvaluationSheet.objects.filter(group__campaign=campaign).exists(),
     ))
 
 
@@ -3358,8 +3370,8 @@ def pilot_post_defense(request):
         .order_by("starts_at", "group__identifier")
     )
     evaluations = {
-        evaluation.group_id: evaluation
-        for evaluation in EvaluationSheet.objects.filter(group__in=[session.group for session in sessions])
+        evaluation.session_id: evaluation
+        for evaluation in EvaluationSheet.objects.filter(session_id__in=[session.pk for session in sessions])
     }
     now = timezone.now()
     state_labels = {
@@ -3379,7 +3391,7 @@ def pilot_post_defense(request):
         "CLOSED": "closed",
     }
     for session in sessions:
-        session.evaluation = evaluations.get(session.group_id)
+        session.evaluation = evaluations.get(session.pk)
         if session.evaluation and session.evaluation.published_at:
             state = "CLOSED"
         elif session.status != DefenseSession.Status.COMPLETED and session.starts_at > now:
@@ -3395,6 +3407,8 @@ def pilot_post_defense(request):
         session.workflow_state = state
         session.workflow_label = state_labels[state]
         session.workflow_class = state_classes[state]
+        session.retake_eligible_count = len(_retake_failed_members(session, session.evaluation)) if session.kind == DefenseSession.Kind.NORMAL else 0
+        session.retake_exists = DefenseSession.objects.filter(group=session.group, kind=DefenseSession.Kind.RETAKE).exists()
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -3402,7 +3416,7 @@ def pilot_post_defense(request):
             selected_ids = request.POST.getlist("session_ids")
             selected_evaluations = EvaluationSheet.objects.filter(
                 group__campaign__in=campaigns,
-                group__defense_session__pk__in=selected_ids,
+                session__pk__in=selected_ids,
                 status=EvaluationSheet.Status.VALIDATED,
                 published_at__isnull=True,
             )
@@ -3441,6 +3455,76 @@ def pilot_post_defense(request):
     })
 
 
+def _retake_failed_members(session, evaluation):
+    if not evaluation or not evaluation.published_at:
+        return []
+    adjustments = {item.student_id: item for item in evaluation.adjustments.select_related("student")}
+    failed = []
+    passing_mark = session.group.campaign.retake_passing_mark
+    for membership in session.group.members.select_related("user"):
+        adjustment = adjustments.get(membership.user_id)
+        grade = adjustment.individual_grade if adjustment else evaluation.collective_grade
+        if grade is not None and grade < passing_mark:
+            failed.append(membership)
+    return failed
+
+
+@login_required(login_url="/login/")
+def pilot_retake_create(request, session_id):
+    campaigns = _pilot_campaign_queryset(request.user)
+    if not campaigns.exists() and not request.user.is_superuser:
+        raise PermissionDenied("Cet espace est réservé aux pilotes.")
+    session = get_object_or_404(
+        DefenseSession.objects.select_related("group", "group__campaign"),
+        pk=session_id,
+        kind=DefenseSession.Kind.NORMAL,
+        group__campaign__in=campaigns,
+    )
+    evaluation = EvaluationSheet.objects.filter(session=session).first()
+    failed_members = _retake_failed_members(session, evaluation)
+    existing = DefenseSession.objects.filter(group=session.group, kind=DefenseSession.Kind.RETAKE).first()
+    if existing:
+        messages.info(request, "Une soutenance de rattrapage existe déjà pour ce groupe.")
+        return redirect(f"{reverse('pilot-defenses')}?campaign={session.group.campaign_id}&open={existing.pk}")
+    if not failed_members:
+        messages.error(request, "Aucun étudiant n’est éligible à une soutenance de rattrapage.")
+        return redirect("pilot-post-defense")
+    eligible = GroupMembership.objects.filter(pk__in=[membership.pk for membership in failed_members]).select_related("user")
+    if request.method == "POST":
+        form = PilotRetakeCreateForm(request.POST, eligible_members=eligible)
+        if form.is_valid():
+            retake = DefenseSession(
+                group=session.group,
+                kind=DefenseSession.Kind.RETAKE,
+                starts_at=form.cleaned_data["starts_at"],
+                ends_at=form.cleaned_data["ends_at"],
+                mode=form.cleaned_data["mode"],
+                room=form.cleaned_data.get("room", ""),
+                meeting_url=form.cleaned_data.get("meeting_url", ""),
+                status=DefenseSession.Status.DRAFT,
+                locked=False,
+            )
+            try:
+                with transaction.atomic():
+                    retake.save()
+                    for membership in form.cleaned_data["participants"]:
+                        DefenseSessionParticipant.objects.create(session=retake, membership=membership)
+                record_audit(request.user, "DEFENSE_RETAKE_CREATED", retake, campaign=session.group.campaign, participant_count=len(form.cleaned_data["participants"]))
+                messages.success(request, "La soutenance de rattrapage a été créée en brouillon.")
+                return redirect(f"{reverse('pilot-defenses')}?campaign={session.group.campaign_id}&open={retake.pk}")
+            except ValidationError as error:
+                form.add_error(None, "; ".join(error.messages))
+    else:
+        form = PilotRetakeCreateForm(eligible_members=eligible)
+    return render(request, "projects/pilot_retake_create.html", {
+        "form": form,
+        "session": session,
+        "evaluation": evaluation,
+        "failed_members": failed_members,
+        "unread_count": request.user.notifications.filter(read_at__isnull=True).count(),
+    })
+
+
 @login_required(login_url="/login/")
 def pilot_evaluation_detail(request, evaluation_id):
     evaluation = get_object_or_404(
@@ -3457,13 +3541,13 @@ def pilot_evaluation_detail(request, evaluation_id):
             else:
                 evaluation.status = EvaluationSheet.Status.VALIDATED
                 evaluation.save()
-                session = DefenseSession.objects.filter(group=evaluation.group).first()
+                session = evaluation.session or DefenseSession.objects.filter(group=evaluation.group, kind=DefenseSession.Kind.NORMAL).first()
                 if session:
                     _notify_users(
                         session.jury_members.values_list("user_id", flat=True),
                         evaluation.group.campaign,
-                        "Fiche d’évaluation validée",
-                        f"La fiche d’évaluation du groupe {evaluation.group} a été validée définitivement par le pilote.",
+                        f"Fiche d’évaluation{' de rattrapage' if session.is_retake else ''} validée",
+                        f"La fiche d’évaluation{' de rattrapage' if session.is_retake else ''} du groupe {evaluation.group} a été validée définitivement par le pilote.",
                         reverse("jury-evaluation", kwargs={"session_id": session.pk}),
                         priority=Notification.Priority.HIGH,
                         mandatory=True,
@@ -3488,13 +3572,13 @@ def pilot_evaluation_detail(request, evaluation_id):
                     validated_at=None,
                     published_at=None,
                 )
-                session = DefenseSession.objects.filter(group=evaluation.group).first()
+                session = evaluation.session or DefenseSession.objects.filter(group=evaluation.group, kind=DefenseSession.Kind.NORMAL).first()
                 if session:
                     _notify_users(
                         session.jury_members.values_list("user_id", flat=True),
                         evaluation.group.campaign,
-                        "Fiche d’évaluation rouverte",
-                        f"La fiche d’évaluation du groupe {evaluation.group} a été rouverte par le pilote et doit être corrigée puis resoumise.",
+                        f"Fiche d’évaluation{' de rattrapage' if session.is_retake else ''} rouverte",
+                        f"La fiche d’évaluation{' de rattrapage' if session.is_retake else ''} du groupe {evaluation.group} a été rouverte par le pilote et doit être corrigée puis resoumise.",
                         reverse("jury-evaluation", kwargs={"session_id": session.pk}),
                         priority=Notification.Priority.HIGH,
                         mandatory=True,
@@ -3505,9 +3589,12 @@ def pilot_evaluation_detail(request, evaluation_id):
     existing = {a.student_id: a for a in evaluation.adjustments.select_related("student")}
     adjustment_rows = []
     seen = set()
-    for membership in evaluation.group.members.select_related("user"):
-        adjustment_rows.append({"student": membership.user, "adjustment": existing.get(membership.user_id)})
-        seen.add(membership.user_id)
+    session = evaluation.session or DefenseSession.objects.filter(group=evaluation.group, kind=DefenseSession.Kind.NORMAL).first()
+    memberships = session.participant_memberships() if session and session.is_retake else evaluation.group.members.select_related("user")
+    for membership in memberships:
+        user = membership.membership.user if session and session.is_retake else membership.user
+        adjustment_rows.append({"student": user, "adjustment": existing.get(user.pk)})
+        seen.add(user.pk)
     for adjustment in existing.values():
         if adjustment.student_id not in seen:
             adjustment_rows.append({"student": adjustment.student, "adjustment": adjustment})
@@ -3537,7 +3624,7 @@ def pilot_defense_planning(request):
         if form.is_valid():
             campaign = form.cleaned_data["campaign"]
             groups = list(ProjectGroup.objects.filter(
-                campaign=campaign, defense_session__isnull=True
+                campaign=campaign).exclude(defense_sessions__kind=DefenseSession.Kind.NORMAL
             ).order_by("identifier"))
             start = form.cleaned_data["starts_at"]
             end = form.cleaned_data["ends_at"]
@@ -3614,7 +3701,7 @@ def _notify_defense_published(session):
     student_link = reverse("student-workspace") + f"#defense-{session.pk}"
     jury_link = reverse("jury-workspace") + f"#session-{session.pk}"
     tutor_link = reverse("tutor-group-tracking", kwargs={"group_id": session.group.pk}) + f"#defense-{session.pk}"
-    for user_id in session.group.members.values_list("user_id", flat=True):
+    for user_id in session.participant_users().values_list("id", flat=True):
         recipient_links[user_id] = student_link
     tutor = _meeting_tutor_for_group(session.group)
     if tutor:
@@ -3622,14 +3709,14 @@ def _notify_defense_published(session):
     for member in session.jury_members.select_related("user"):
         recipient_links[member.user_id] = jury_link
     created = 0
-    title = "Planning de soutenance publié"
+    title = "Planning de soutenance de rattrapage publié" if session.is_retake else "Planning de soutenance publié"
     jury_names = [
         member.user.get_full_name() or member.user.username
         for member in session.jury_members.select_related("user")
     ]
     jury_label = ", ".join(jury_names) if jury_names else "Aucun membre de jury désigné"
     notification_message = (
-        f"La soutenance du groupe {session.group} est planifiée le "
+        f"La soutenance {'de rattrapage ' if session.is_retake else ''}du groupe {session.group} est planifiée le "
         f"{timezone.localtime(session.starts_at):%d/%m/%Y à %H:%M} "
         f"jusqu’à {timezone.localtime(session.ends_at):%H:%M}. "
         f"Jury : {jury_label}."
@@ -3660,7 +3747,7 @@ def _defense_is_finalized(session):
     return (
         session.status == DefenseSession.Status.COMPLETED
         or EvaluationSheet.objects.filter(
-            group=session.group,
+            session=session,
             published_at__isnull=False,
         ).exists()
     )
@@ -4388,7 +4475,7 @@ def pilot_group_detail(request, group_id):
     )
     meetings = list(group.meetings.select_related("definition").prefetch_related("attendances__user"))
     submissions = list(group.deliverable_submissions.select_related("definition"))
-    defense = DefenseSession.objects.filter(group=group).prefetch_related("jury_members__user").first()
+    defense = DefenseSession.objects.filter(group=group, kind=DefenseSession.Kind.NORMAL).prefetch_related("jury_members__user").first()
     evaluation = EvaluationSheet.objects.filter(group=group).prefetch_related("adjustments__student").first()
     adjustments = list(evaluation.adjustments.all()) if evaluation else []
     topic_ids = [topic.pk for topic in topics]
@@ -4716,7 +4803,7 @@ def meeting_ics(request):
             "BEGIN:VEVENT",
             f"UID:defense-{session.pk}@esaip-project-manager",
             f"DTSTAMP:{start}", f"DTSTART:{start}", f"DTEND:{end}",
-            f"SUMMARY:{_ics_escape(f'Soutenance - {session.group}')}",
+            f"SUMMARY:{_ics_escape(('Soutenance de rattrapage' if session.is_retake else 'Soutenance') + ' - ' + str(session.group))}",
             f"LOCATION:{_ics_escape(session.room or 'Distanciel')}",
             f"DESCRIPTION:{_ics_escape(f'{session.group.campaign.name}\nStatut : {session.get_status_display()}\n{session.meeting_url}')}",
             "END:VEVENT",
@@ -4740,7 +4827,7 @@ def pilot_defense_ics(request):
     for session in sessions:
         start = session.starts_at.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         end = session.ends_at.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        lines.extend(["BEGIN:VEVENT", f"UID:defense-{session.pk}@esaip-project-manager", f"DTSTAMP:{start}", f"DTSTART:{start}", f"DTEND:{end}", f"SUMMARY:{escape(f'Soutenance - {session.group}')}", f"LOCATION:{escape(session.room or 'Distanciel')}", f"DESCRIPTION:{escape(session.meeting_url or session.group.campaign.name)}", "END:VEVENT"])
+        lines.extend(["BEGIN:VEVENT", f"UID:defense-{session.pk}@esaip-project-manager", f"DTSTAMP:{start}", f"DTSTART:{start}", f"DTEND:{end}", f"SUMMARY:{escape(('Soutenance de rattrapage' if session.is_retake else 'Soutenance') + ' - ' + str(session.group))}", f"LOCATION:{escape(session.room or 'Distanciel')}", f"DESCRIPTION:{escape(session.meeting_url or session.group.campaign.name)}", "END:VEVENT"])
     lines.append("END:VCALENDAR")
     response = HttpResponse("\r\n".join(lines) + "\r\n", content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="planning-soutenances.ics"'
@@ -4761,12 +4848,12 @@ def pilot_defense_xlsx(request):
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Soutenances"
-    headers = ["Campagne", "Groupe", "Début", "Fin", "Salle", "Mode", "Statut", "Jury"]
+    headers = ["Campagne", "Groupe", "Type", "Début", "Fin", "Salle", "Mode", "Statut", "Jury"]
     sheet.append(headers)
     for session in sessions:
         jury = ", ".join(str(member.user) for member in session.jury_members.all())
         sheet.append([
-            str(session.group.campaign), str(session.group),
+            str(session.group.campaign), str(session.group), session.get_kind_display(),
             timezone.localtime(session.starts_at).strftime("%d/%m/%Y %H:%M"),
             timezone.localtime(session.ends_at).strftime("%d/%m/%Y %H:%M"),
             session.room or "Distanciel", session.get_mode_display(),
@@ -4796,11 +4883,11 @@ def pilot_defense_pdf(request):
     page_size = landscape(A4)
     document = SimpleDocTemplate(output, pagesize=page_size, rightMargin=10 * mm, leftMargin=10 * mm, topMargin=16 * mm, bottomMargin=14 * mm)
     styles = getSampleStyleSheet()
-    rows = [["Campagne", "Groupe", "Début", "Fin", "Salle", "Mode", "Statut", "Jury"]]
+    rows = [["Campagne", "Groupe", "Type", "Début", "Fin", "Salle", "Mode", "Statut", "Jury"]]
     for session in sessions:
         jury = ", ".join(str(member.user) for member in session.jury_members.all())
         rows.append([
-            str(session.group.campaign), str(session.group),
+            str(session.group.campaign), str(session.group), session.get_kind_display(),
             timezone.localtime(session.starts_at).strftime("%d/%m/%Y %H:%M"),
             timezone.localtime(session.ends_at).strftime("%d/%m/%Y %H:%M"),
             session.room or "Distanciel", session.get_mode_display(),
