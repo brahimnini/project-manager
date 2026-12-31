@@ -467,8 +467,12 @@ class ProfileUserForm(forms.ModelForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        fields = ("phone", "address")
-        widgets = {"phone": forms.TextInput(attrs={"autocomplete": "tel"}), "address": forms.Textarea(attrs={"rows": 3, "autocomplete": "street-address"})}
+        fields = ("phone", "address", "notification_email_preference")
+        widgets = {
+            "phone": forms.TextInput(attrs={"autocomplete": "tel"}),
+            "address": forms.Textarea(attrs={"rows": 3, "autocomplete": "street-address"}),
+            "notification_email_preference": forms.Select(),
+        }
 
 
 class PilotCampaignMembershipForm(forms.ModelForm):

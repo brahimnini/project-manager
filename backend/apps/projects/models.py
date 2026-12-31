@@ -893,9 +893,21 @@ class UserRoleDeclaration(models.Model):
 
 
 class UserProfile(models.Model):
+    class NotificationEmailPreference(models.TextChoices):
+        INTERNAL_ONLY = "INTERNAL_ONLY", "Notifications internes uniquement"
+        IMPORTANT = "IMPORTANT", "Événements importants par courriel"
+        ALL = "ALL", "Tous les événements par courriel"
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile", verbose_name="Utilisateur")
     phone = models.CharField(max_length=40, blank=True, verbose_name="Téléphone")
     address = models.TextField(blank=True, verbose_name="Adresse")
+    notification_email_preference = models.CharField(
+        max_length=20,
+        choices=NotificationEmailPreference.choices,
+        default=NotificationEmailPreference.INTERNAL_ONLY,
+        verbose_name="Courriels de notification",
+        help_text="Les notifications restent toujours visibles dans l’application. Ce réglage ajoute éventuellement un courriel.",
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Mis à jour le")
 
     def __str__(self):

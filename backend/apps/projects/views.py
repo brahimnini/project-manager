@@ -855,7 +855,7 @@ def _notify_meeting_users(meeting, title, message, link, include_tutor=True, pri
     student_link = link
     if link.rstrip("/") == reverse("student-tracking").rstrip("/"):
         student_link = reverse("student-tracking") + meeting_anchor
-    Notification.objects.bulk_create([
+    notifications = [
         Notification(
             recipient_id=user_id,
             campaign=meeting.group.campaign,
@@ -866,11 +866,76 @@ def _notify_meeting_users(meeting, title, message, link, include_tutor=True, pri
             link=tutor_link if tutor and user_id == tutor.pk else student_link,
         )
         for user_id in recipient_ids
-    ])
+    ]
+    Notification.objects.bulk_create(notifications)
+    _send_optional_notification_emails(notifications)
     return len(recipient_ids)
 
 
-def _notify_users(recipient_ids, campaign, title, message, link, priority=Notification.Priority.NORMAL, mandatory=False, dedupe_minutes=2):
+def _send_optional_notification_emails(notifications):
+    """Send optional notification emails according to each user's profile preference."""
+    notifications = list(notifications)
+    if not notifications:
+        return 0
+    recipient_ids = {notification.recipient_id for notification in notifications if notification.recipient_id}
+    users = get_user_model().objects.filter(pk__in=recipient_ids).only(
+        "id", "email", "first_name", "last_name", "username"
+    )
+    user_by_id = {user.pk: user for user in users if user.email}
+    preferences = dict(
+        UserProfile.objects.filter(user_id__in=user_by_id).values_list(
+            "user_id", "notification_email_preference"
+        )
+    )
+    setting = ApplicationSetting.current()
+    sender = getattr(setting, "smtp_sender", "") or None
+    sent = 0
+    for notification in notifications:
+        user = user_by_id.get(notification.recipient_id)
+        preference = preferences.get(
+            notification.recipient_id,
+            UserProfile.NotificationEmailPreference.INTERNAL_ONLY,
+        )
+        important = notification.mandatory or notification.priority in {
+            Notification.Priority.HIGH,
+            Notification.Priority.URGENT,
+        }
+        allowed = preference == UserProfile.NotificationEmailPreference.ALL or (
+            important
+            and preference == UserProfile.NotificationEmailPreference.IMPORTANT
+        )
+        if not user or not allowed:
+            continue
+        subject = f"{notification.title} - {setting.platform_name}"
+        greeting = user.first_name or user.username
+        body = (
+            f"Bonjour {greeting},\n\n{notification.message}\n\n"
+            f"Ouvrir dans l’application : {notification.link or 'consultez votre espace personnel'}\n\n"
+            f"{setting.platform_name}"
+        )
+        send_mail(subject, body, sender, [user.email], fail_silently=True)
+        sent += 1
+    return sent
+
+
+def _create_notification(*, send_optional_email=True, **kwargs):
+    notification = Notification.objects.create(**kwargs)
+    if send_optional_email:
+        _send_optional_notification_emails([notification])
+    return notification
+
+
+def _notify_users(
+    recipient_ids,
+    campaign,
+    title,
+    message,
+    link,
+    priority=Notification.Priority.NORMAL,
+    mandatory=False,
+    dedupe_minutes=2,
+    send_optional_email=True,
+):
     recipient_ids = {getattr(value, "pk", value) for value in recipient_ids if getattr(value, "pk", value)}
     if not recipient_ids:
         return 0
@@ -884,7 +949,7 @@ def _notify_users(recipient_ids, campaign, title, message, link, priority=Notifi
     pending = recipient_ids - existing
     if not pending:
         return 0
-    Notification.objects.bulk_create([
+    notifications = [
         Notification(
             recipient_id=recipient_id,
             campaign=campaign,
@@ -895,7 +960,10 @@ def _notify_users(recipient_ids, campaign, title, message, link, priority=Notifi
             link=link,
         )
         for recipient_id in pending
-    ])
+    ]
+    Notification.objects.bulk_create(notifications)
+    if send_optional_email:
+        _send_optional_notification_emails(notifications)
     return len(pending)
 
 
@@ -1484,7 +1552,7 @@ def student_action(request):
                 else:
                     tutor = _meeting_tutor(meeting)
                     if tutor:
-                        Notification.objects.create(
+                        _create_notification(
                             recipient=tutor,
                             campaign=group.campaign,
                             title="Nouveau créneau de rencontre à traiter",
@@ -1514,7 +1582,7 @@ def student_action(request):
                 meeting.save()
                 tutor = _meeting_tutor(meeting)
                 if tutor:
-                    Notification.objects.create(
+                    _create_notification(
                         recipient=tutor,
                         campaign=meeting.group.campaign,
                         title="Compte rendu de rencontre à valider",
@@ -1566,7 +1634,7 @@ def student_action(request):
             else:
                 tutor = _meeting_tutor_for_group(group)
                 if tutor:
-                    Notification.objects.create(
+                    _create_notification(
                         recipient=tutor,
                         campaign=group.campaign,
                         title="Nouveau document déposé",
@@ -1790,7 +1858,7 @@ def student_meeting_action(request, meeting_id):
         meeting.save()
         tutor = _meeting_tutor(meeting)
         if tutor:
-            Notification.objects.create(recipient=tutor, campaign=meeting.group.campaign, title="Créneau accepté par le groupe", message=f"Le groupe {meeting.group} a accepté le créneau proposé pour la rencontre.", priority=Notification.Priority.NORMAL, link=reverse("tutor-group-tracking", kwargs={"group_id": meeting.group.pk}))
+            _create_notification(recipient=tutor, campaign=meeting.group.campaign, title="Créneau accepté par le groupe", message=f"Le groupe {meeting.group} a accepté le créneau proposé pour la rencontre.", priority=Notification.Priority.NORMAL, link=reverse("tutor-group-tracking", kwargs={"group_id": meeting.group.pk}))
         messages.success(request, "Le créneau proposé par le tuteur a été accepté.")
     elif action == "propose_new":
         try:
@@ -1806,7 +1874,7 @@ def student_meeting_action(request, meeting_id):
         meeting.save()
         tutor = _meeting_tutor(meeting)
         if tutor:
-            Notification.objects.create(recipient=tutor, campaign=meeting.group.campaign, title="Nouveau créneau proposé par le groupe", message=f"Le groupe {meeting.group} propose le {new_start:%d/%m/%Y à %H:%M} au {new_end:%H:%M}.", priority=Notification.Priority.HIGH, link=reverse("tutor-group-tracking", kwargs={"group_id": meeting.group.pk}))
+            _create_notification(recipient=tutor, campaign=meeting.group.campaign, title="Nouveau créneau proposé par le groupe", message=f"Le groupe {meeting.group} propose le {new_start:%d/%m/%Y à %H:%M} au {new_end:%H:%M}.", priority=Notification.Priority.HIGH, link=reverse("tutor-group-tracking", kwargs={"group_id": meeting.group.pk}))
         messages.success(request, "Votre nouveau créneau a été proposé au tuteur.")
     else:
         messages.error(request, "Cette action n'est pas disponible pour l'état actuel de la réunion.")
@@ -1908,6 +1976,7 @@ def _notify_jury_signature_required(request, session):
         priority=Notification.Priority.HIGH,
         mandatory=True,
         dedupe_minutes=5,
+        send_optional_email=False,
     )
 
     setting = ApplicationSetting.current()
@@ -2044,7 +2113,7 @@ def jury_evaluation(request, session_id):
                     link=link,
                     created_at__gte=timezone.now() - timedelta(minutes=5),
                 ).values_list("recipient_id", flat=True))
-                Notification.objects.bulk_create([
+                notifications = [
                     Notification(
                         recipient_id=user_id,
                         campaign=session.group.campaign,
@@ -2054,7 +2123,9 @@ def jury_evaluation(request, session_id):
                         mandatory=True,
                         link=link,
                     ) for user_id in pilot_ids - existing_recipient_ids
-                ])
+                ]
+                Notification.objects.bulk_create(notifications)
+                _send_optional_notification_emails(notifications)
                 _notify_jury_signature_required(request, session)
             messages.success(
                 request,
@@ -2613,6 +2684,7 @@ def jury_evaluation_upload_signed(request, session_id):
     ]
     if notifications:
         Notification.objects.bulk_create(notifications)
+        _send_optional_notification_emails(notifications)
     messages.success(request, f"La fiche signée a été déposée (version {document.version}).")
     return redirect("jury-evaluation", session_id=session.pk)
 
@@ -3787,7 +3859,7 @@ def _notify_defense_published(session):
             created_at__gte=timezone.now() - timedelta(days=1),
         ).exists():
             continue
-        Notification.objects.create(
+        _create_notification(
             recipient_id=user_id,
             campaign=session.group.campaign,
             title=title,
@@ -4077,6 +4149,7 @@ def _notify_topic_validation(topic):
             link=link,
         ))
     Notification.objects.bulk_create(notifications)
+    _send_optional_notification_emails(notifications)
     return len(notifications)
 
 
@@ -4126,13 +4199,14 @@ def _notify_tutor_reassignment(topic, previous_tutor, new_tutor):
         for user in users
     ]
     Notification.objects.bulk_create(notifications)
+    _send_optional_notification_emails(notifications)
     return len(notifications)
 
 
 def _notify_tutor_topic_available(topic):
     if not topic.tutor_id:
         return 0
-    Notification.objects.create(
+    _create_notification(
         recipient=topic.tutor,
         campaign=topic.campaign,
         title="Sujet validé par le pilote",
