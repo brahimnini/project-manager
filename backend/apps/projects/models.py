@@ -774,6 +774,42 @@ class NotificationBroadcast(models.Model):
                 priority=self.priority, mandatory=self.mandatory, link=self.link,
             ))
         Notification.objects.bulk_create(notifications)
+
+        # Les broadcasts suivent la préférence de courriel du profil, sans
+        # remplacer la notification interne qui vient d’être créée.
+        from django.core.mail import send_mail
+        setting = ApplicationSetting.current()
+        sender = getattr(setting, "smtp_sender", "") or None
+        profiles = dict(
+            UserProfile.objects.filter(user_id__in=[user.pk for user in users]).values_list(
+                "user_id", "notification_email_preference"
+            )
+        )
+        for notification in notifications:
+            user = next((item for item in users if item.pk == notification.recipient_id), None)
+            preference = profiles.get(
+                notification.recipient_id,
+                UserProfile.NotificationEmailPreference.INTERNAL_ONLY,
+            )
+            important = notification.mandatory or notification.priority in {
+                Notification.Priority.HIGH,
+                Notification.Priority.URGENT,
+            }
+            allowed = preference == UserProfile.NotificationEmailPreference.ALL or (
+                important
+                and preference == UserProfile.NotificationEmailPreference.IMPORTANT
+            )
+            if user and user.email and allowed:
+                send_mail(
+                    f"{notification.title} - {setting.platform_name}",
+                    f"Bonjour {user.first_name or user.username},\\n\\n"
+                    f"{notification.message}\\n\\n"
+                    f"Ouvrir dans l’application : {notification.link or 'consultez votre espace personnel'}\\n\\n"
+                    f"{setting.platform_name}",
+                    sender,
+                    [user.email],
+                    fail_silently=True,
+                )
         self.dispatched_at = timezone.now()
         type(self).objects.filter(pk=self.pk).update(dispatched_at=self.dispatched_at)
         return len(notifications)
