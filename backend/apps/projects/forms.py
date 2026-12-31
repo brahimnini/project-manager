@@ -410,7 +410,7 @@ class PilotRetakeCreateForm(forms.Form):
     participants = forms.ModelMultipleChoiceField(
         queryset=GroupMembership.objects.none(),
         label="Étudiants concernés",
-        widget=forms.CheckboxSelectMultiple,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "retake-participant-list"}),
     )
     starts_at = forms.DateTimeField(
         label="Début",

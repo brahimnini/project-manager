@@ -745,9 +745,10 @@
 .pilot-retake-page .field > label { font-weight: 700; }
 .pilot-retake-page .field.full { grid-column: 1 / -1; }
 .pilot-retake-page .field.full > label { font-size: 1rem; }
-.pilot-retake-page .field.full ul { display: grid; gap: .55rem; margin: .25rem 0 0; padding: 1rem 1.1rem; list-style: none; border: 1px solid #dbe5f1; border-radius: .7rem; background: #f8fafc; }
-.pilot-retake-page .field.full li label { display: flex; align-items: center; gap: .65rem; min-height: 1.8rem; color: #102a43; font-size: .98rem; font-weight: 600; }
-.pilot-retake-page .field.full li input { width: 1.05rem; height: 1.05rem; accent-color: #2563eb; }
+.pilot-retake-page .retake-participant-list { display: grid; gap: .55rem; margin: .25rem 0 0; padding: 1rem 1.1rem; border: 1px solid #dbe5f1; border-radius: .7rem; background: #f8fafc; }
+.pilot-retake-page .retake-participant-list > div { min-width: 0; }
+.pilot-retake-page .retake-participant-list label { display: flex; align-items: center; gap: .65rem; min-height: 1.8rem; color: #102a43; font-size: .98rem; font-weight: 600; }
+.pilot-retake-page .retake-participant-list input { flex: 0 0 auto; width: 1.05rem; height: 1.05rem; accent-color: #2563eb; }
 .pilot-retake-page .help-text { color: #627d98; font-size: .88rem; }
 .pilot-retake-page .form-note { font-size: .92rem; }
 @media (max-width: 680px) {
