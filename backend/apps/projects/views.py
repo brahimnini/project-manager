@@ -1887,6 +1887,42 @@ def jury_workspace(request):
     })
 
 
+def _notify_jury_signature_required(request, session):
+    jury_members = list(session.jury_members.select_related("user"))
+    if not jury_members:
+        return
+
+    retake_label = " de rattrapage" if session.is_retake else ""
+    title = f"Signature requise — fiche d’évaluation{retake_label}"
+    message = (
+        f"La fiche d’évaluation{retake_label} du groupe {session.group} a été soumise au pilote. "
+        "Chaque membre du jury doit maintenant enregistrer sa signature numérique."
+    )
+    link = reverse("jury-evaluation", kwargs={"session_id": session.pk})
+    _notify_users(
+        [member.user_id for member in jury_members],
+        session.group.campaign,
+        title,
+        message,
+        link,
+        priority=Notification.Priority.HIGH,
+        mandatory=True,
+        dedupe_minutes=5,
+    )
+
+    setting = ApplicationSetting.current()
+    subject = f"{title} - {setting.platform_name}"
+    absolute_link = request.build_absolute_uri(link)
+    body = (
+        f"Bonjour,\n\n{message}\n\n"
+        f"Ouvrez la fiche et signez-la ici : {absolute_link}\n\n"
+        f"{setting.platform_name}"
+    )
+    for member in jury_members:
+        if member.user.email:
+            send_mail(subject, body, getattr(setting, "smtp_sender", "") or None, [member.user.email])
+
+
 @login_required(login_url="/login/")
 def jury_evaluation(request, session_id):
     session = get_object_or_404(
@@ -2019,6 +2055,7 @@ def jury_evaluation(request, session_id):
                         link=link,
                     ) for user_id in pilot_ids - existing_recipient_ids
                 ])
+                _notify_jury_signature_required(request, session)
             messages.success(
                 request,
                 "La fiche a été soumise au pilote."
