@@ -3368,7 +3368,7 @@ def pilot_evaluations(request):
         raise PermissionDenied("Cet espace est réservé aux pilotes.")
     evaluations = EvaluationSheet.objects.filter(
         group__campaign__in=campaigns
-    ).select_related("group", "group__campaign").order_by("status", "group")
+    ).select_related("group", "group__campaign", "session").order_by("status", "group")
     if request.method == "POST" and request.POST.get("action") == "publish_selected":
         selected_ids = request.POST.getlist("evaluation_ids")
         selected = EvaluationSheet.objects.filter(pk__in=selected_ids, group__campaign__in=campaigns, status=EvaluationSheet.Status.VALIDATED, published_at__isnull=True)
@@ -3585,7 +3585,7 @@ def pilot_retake_create(request, session_id):
 @login_required(login_url="/login/")
 def pilot_evaluation_detail(request, evaluation_id):
     evaluation = get_object_or_404(
-        EvaluationSheet.objects.select_related("group", "group__campaign"),
+        EvaluationSheet.objects.select_related("group", "group__campaign", "session"),
         pk=evaluation_id,
     )
     if not _pilot_can_access_campaign(request.user, evaluation.group.campaign):
