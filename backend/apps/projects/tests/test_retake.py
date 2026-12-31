@@ -127,6 +127,38 @@ class RetakeDefenseTests(TestCase):
         self.assertContains(response, "Étudiant Rattrapage")
         self.assertNotContains(response, "AJUSTEMENTS INDIVIDUELS")
 
+    def test_group_dossier_shows_retake_session_and_result(self):
+        pilot = User.objects.create_user(username="pilot-dossier")
+        CampaignMembership.objects.create(
+            user=pilot, campaign=self.campaign, role=CampaignMembership.Role.PILOT
+        )
+        start = timezone.now() + timedelta(days=10)
+        normal = DefenseSession.objects.create(
+            group=self.group, starts_at=start, ends_at=start + timedelta(minutes=40), room="A1"
+        )
+        retake = DefenseSession.objects.create(
+            group=self.group, kind=DefenseSession.Kind.RETAKE,
+            starts_at=start + timedelta(days=2), ends_at=start + timedelta(days=2, minutes=40), room="A2"
+        )
+        DefenseSessionParticipant.objects.create(session=retake, membership=self.memberships[0])
+        EvaluationSheet.objects.create(
+            group=self.group, session=normal, oral_a=12, oral_b=12, report_a=12,
+            report_b=12, technical_a=12, technical_b=12,
+        )
+        EvaluationSheet.objects.create(
+            group=self.group, session=retake, oral_a=10, oral_b=10, report_a=10,
+            report_b=10, technical_a=10, technical_b=10,
+        )
+
+        client = Client()
+        client.force_login(pilot)
+        response = client.get(f"/pilot/groups/{self.group.pk}/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Soutenance de rattrapage")
+        self.assertContains(response, "Fiche d’évaluation · Rattrapage")
+        self.assertContains(response, "10,00 / 20")
+
     def test_retake_can_be_scheduled_after_the_normal_defense_period(self):
         period_start = timezone.now() + timedelta(days=10)
         period_end = period_start + timedelta(days=2)

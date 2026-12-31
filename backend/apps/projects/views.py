@@ -4716,20 +4716,64 @@ def pilot_group_detail(request, group_id):
     )
     meetings = list(group.meetings.select_related("definition").prefetch_related("attendances__user"))
     submissions = list(group.deliverable_submissions.select_related("definition"))
-    defense = DefenseSession.objects.filter(group=group, kind=DefenseSession.Kind.NORMAL).prefetch_related("jury_members__user").first()
-    evaluation = EvaluationSheet.objects.filter(group=group).prefetch_related("adjustments__student").first()
-    adjustments = list(evaluation.adjustments.all()) if evaluation else []
+    defenses = list(
+        DefenseSession.objects.filter(group=group)
+        .select_related("group")
+        .prefetch_related("jury_members__user")
+        .order_by("starts_at", "pk")
+    )
+    evaluations = list(
+        EvaluationSheet.objects.filter(group=group)
+        .select_related("session")
+        .prefetch_related("adjustments__student")
+        .order_by("-session__starts_at", "-pk")
+    )
+    evaluation = evaluations[0] if evaluations else None
+    evaluation_by_session = {item.session_id: item for item in evaluations if item.session_id}
+    for defense in defenses:
+        defense.dossier_evaluation = evaluation_by_session.get(defense.pk)
+    for current_evaluation in evaluations:
+        if current_evaluation.session and current_evaluation.session.is_retake:
+            participant_users = [
+                item.membership.user
+                for item in current_evaluation.session.participant_memberships()
+            ]
+        else:
+            participant_users = [member.user for member in members]
+        adjustment_by_student = {
+            item.student_id: item for item in current_evaluation.adjustments.all()
+        }
+        current_evaluation.dossier_results = [
+            {
+                "student": student,
+                "adjustment": adjustment_by_student.get(student.pk),
+                "grade": (
+                    adjustment_by_student[student.pk].individual_grade
+                    if student.pk in adjustment_by_student
+                    else current_evaluation.collective_grade
+                ),
+            }
+            for student in participant_users
+        ]
     topic_ids = [topic.pk for topic in topics]
     meeting_ids = [meeting.pk for meeting in meetings]
     submission_ids = [submission.pk for submission in submissions]
+    defense_ids = [item.pk for item in defenses]
+    evaluation_ids = [item.pk for item in evaluations]
     audit_filter = Q(object_type="ProjectGroup", object_id=str(group.pk))
-    for object_type, ids in (("Topic", topic_ids), ("ProjectMeeting", meeting_ids), ("DeliverableSubmission", submission_ids)):
+    for object_type, ids in ((
+        "Topic", topic_ids,
+    ), (
+        "ProjectMeeting", meeting_ids,
+    ), (
+        "DeliverableSubmission", submission_ids,
+    ), (
+        "DefenseSession", defense_ids,
+    ), (
+        "EvaluationSheet", evaluation_ids,
+    )):
         if ids:
             audit_filter |= Q(object_type=object_type, object_id__in=[str(item) for item in ids])
-    if defense:
-        audit_filter |= Q(object_type="DefenseSession", object_id=str(defense.pk))
-    if evaluation:
-        audit_filter |= Q(object_type="EvaluationSheet", object_id=str(evaluation.pk))
     audit_events = AuditEvent.objects.filter(campaign=group.campaign).filter(audit_filter).select_related("actor").order_by("-created_at")[:100]
     return render(request, "projects/pilot_group_dossier.html", {
         "group": group,
@@ -4737,9 +4781,10 @@ def pilot_group_detail(request, group_id):
         "topics": topics,
         "meetings": meetings,
         "submissions": submissions,
-        "defense": defense,
+        "defenses": defenses,
+        "evaluations": evaluations,
+        "defense": defenses[0] if defenses else None,
         "evaluation": evaluation,
-        "adjustments": adjustments,
         "audit_events": audit_events,
         "tutor_candidates": get_user_model().objects.filter(
             campaignmembership__campaign=group.campaign,
