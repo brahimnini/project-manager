@@ -33,7 +33,7 @@ class ApplicationSettingForm(forms.ModelForm):
 class PilotPedagogicalDocumentForm(forms.ModelForm):
     class Meta:
         model = PedagogicalDocument
-        fields = ("title", "kind", "language", "description", "version", "file", "campaigns", "active")
+        fields = ("title", "kind", "language", "description", "version", "file", "campaigns", "audience_roles", "active")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "campaigns": forms.CheckboxSelectMultiple,
@@ -44,6 +44,15 @@ class PilotPedagogicalDocumentForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["campaigns"].queryset = campaigns if campaigns is not None else Campaign.objects.none()
         self.fields["campaigns"].help_text = "Laissez vide pour rendre le document disponible dans toutes les campagnes."
+        self.fields["audience_roles"] = forms.MultipleChoiceField(
+            label="Rôles destinataires",
+            required=False,
+            choices=PedagogicalDocument.AUDIENCE_CHOICES,
+            widget=forms.CheckboxSelectMultiple,
+            help_text="Laissez vide pour rendre le document visible par tous les rôles.",
+        )
+        if self.instance and self.instance.pk:
+            self.fields["audience_roles"].initial = self.instance.audience_roles or []
 
 
 class CampaignForm(forms.ModelForm):

@@ -2861,8 +2861,24 @@ def _document_campaigns_for_user(user):
             CampaignMembership.Role.STUDENT,
             CampaignMembership.Role.TUTOR,
             CampaignMembership.Role.JURY_MEMBER,
+            CampaignMembership.Role.ASSISTANT,
+            CampaignMembership.Role.PILOT,
         ],
     ).distinct()
+
+
+def _visible_pedagogical_documents(user, campaigns):
+    roles = set(CampaignMembership.objects.filter(
+        user=user,
+        campaign__in=campaigns,
+    ).values_list("role", flat=True))
+    documents = PedagogicalDocument.objects.filter(active=True).filter(
+        Q(campaigns__isnull=True) | Q(campaigns__in=campaigns)
+    ).distinct()
+    return [
+        document for document in documents
+        if not document.audience_roles or roles.intersection(document.audience_roles)
+    ]
 
 
 @login_required(login_url="/login/")
@@ -2870,11 +2886,9 @@ def documents_library(request):
     campaigns = _document_campaigns_for_user(request.user)
     if not campaigns.exists():
         raise PermissionDenied("La bibliothèque documentaire est réservée aux étudiants, tuteurs et membres du jury inscrits.")
-    documents = PedagogicalDocument.objects.filter(active=True).filter(
-        Q(campaigns__isnull=True) | Q(campaigns__in=campaigns)
-    ).distinct()
+    documents = _visible_pedagogical_documents(request.user, campaigns)
     read_ids = set(DocumentReadConfirmation.objects.filter(
-        user=request.user, document__in=documents
+        user=request.user, document_id__in=[document.id for document in documents]
     ).values_list("document_id", flat=True))
     for document in documents:
         document.is_read_by_user = document.id in read_ids
@@ -2890,12 +2904,12 @@ def pedagogical_document_download(request, document_id):
     campaigns = _document_campaigns_for_user(request.user)
     if not campaigns.exists():
         raise PermissionDenied("Vous n’êtes pas autorisé à télécharger ces documents.")
-    document = get_object_or_404(
-        PedagogicalDocument.objects.filter(active=True).filter(
-            Q(campaigns__isnull=True) | Q(campaigns__in=campaigns)
-        ).distinct(),
-        pk=document_id,
+    document = next(
+        (item for item in _visible_pedagogical_documents(request.user, campaigns) if item.pk == document_id),
+        None,
     )
+    if document is None:
+        raise Http404("Ce document n’est pas disponible pour votre rôle ou votre campagne.")
     DocumentReadConfirmation.objects.get_or_create(document=document, user=request.user)
     filename = document.file.name.rsplit("/", 1)[-1]
     return FileResponse(document.file.open("rb"), as_attachment=True, filename=filename)
@@ -4470,7 +4484,11 @@ def pilot_deliverables(request):
     selected_campaign_id = request.GET.get("campaign") or ""
     submissions = DeliverableSubmission.objects.filter(
         group__campaign__in=campaigns,
-        status=DeliverableSubmission.Status.SUBMITTED,
+        status__in=[
+            DeliverableSubmission.Status.SUBMITTED,
+            DeliverableSubmission.Status.ACCEPTED,
+            DeliverableSubmission.Status.REFUSED,
+        ],
     ).select_related(
         "group",
         "group__campaign",
@@ -5141,6 +5159,9 @@ def pilot_defense_ics(request):
     if not campaigns.exists() and not request.user.is_superuser:
         raise PermissionDenied("Cet espace est réservé aux pilotes.")
     sessions = DefenseSession.objects.filter(group__campaign__in=campaigns).select_related("group", "group__campaign")
+    selected_campaign_id = request.GET.get("campaign") or ""
+    if selected_campaign_id:
+        sessions = sessions.filter(group__campaign_id=selected_campaign_id)
     def escape(value):
         return str(value or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
     organization_name = _ics_escape(ApplicationSetting.current().organization_name)
@@ -5158,9 +5179,184 @@ def _pilot_defense_sessions_for_export(request):
     campaigns = _pilot_campaign_queryset(request.user)
     if not campaigns.exists() and not request.user.is_superuser:
         raise PermissionDenied("Cet espace est réservé aux pilotes.")
-    return DefenseSession.objects.filter(
+    sessions = DefenseSession.objects.filter(
         group__campaign__in=campaigns
     ).select_related("group", "group__campaign").prefetch_related("jury_members__user").order_by("starts_at")
+    selected_campaign_id = request.GET.get("campaign") or ""
+    if selected_campaign_id:
+        sessions = sessions.filter(group__campaign_id=selected_campaign_id)
+    return sessions
+
+
+def _export_user_label(user):
+    if not user:
+        return ""
+    return user.get_full_name() or user.username
+
+
+def _style_export_sheet(sheet, headers):
+    sheet.append(headers)
+    sheet.freeze_panes = "A2"
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill(fill_type="solid", fgColor="2563EB")
+
+
+def _fit_export_sheet(sheet, maximum=42):
+    sheet.auto_filter.ref = sheet.dimensions
+    for column in sheet.columns:
+        width = min(max(len(str(cell.value or "")) for cell in column) + 2, maximum)
+        sheet.column_dimensions[column[0].column_letter].width = max(width, 12)
+
+
+def _campaign_tutor_export_rows(campaign):
+    memberships = list(
+        CampaignMembership.objects.filter(
+            campaign=campaign,
+            role=CampaignMembership.Role.TUTOR,
+        ).select_related("user").order_by("user__last_name", "user__first_name", "user__username")
+    )
+    assignments = list(
+        TopicAssignment.objects.filter(
+            group__campaign=campaign,
+            topic__campaign=campaign,
+            topic__tutor__isnull=False,
+            topic__status=Topic.Status.ASSIGNED,
+        ).select_related("group", "topic", "topic__tutor")
+        .order_by("topic__tutor__last_name", "topic__tutor__first_name", "group__identifier")
+    )
+    assignments_by_tutor = {}
+    for assignment in assignments:
+        assignments_by_tutor.setdefault(assignment.topic.tutor_id, []).append(assignment)
+    rows = []
+    for membership in memberships:
+        tutor = membership.user
+        tutor_assignments = assignments_by_tutor.get(tutor.pk, [])
+        capacity = "Non limitée"
+        if membership.tutor_capacity_limited:
+            capacity = str(membership.tutor_capacity or "")
+        if not tutor_assignments:
+            rows.append([
+                str(campaign), _export_user_label(tutor), tutor.email,
+                "Aucun groupe affecté", "", len(tutor_assignments), capacity,
+            ])
+            continue
+        for assignment in tutor_assignments:
+            rows.append([
+                str(campaign), _export_user_label(tutor), tutor.email,
+                str(assignment.group), assignment.topic.title,
+                len(tutor_assignments), capacity,
+            ])
+    return rows
+
+
+def _campaign_result_export_rows(campaign):
+    evaluations = list(
+        EvaluationSheet.objects.filter(
+            group__campaign=campaign,
+            published_at__isnull=False,
+        ).select_related("group", "session", "group__campaign").prefetch_related(
+            "adjustments__student",
+            "group__members__user",
+            "session__participants__membership__user",
+        ).order_by("group__identifier", "session__starts_at")
+    )
+    rows = []
+    for evaluation in evaluations:
+        session = evaluation.session or evaluation.group.defense_session
+        memberships = list(session.participant_memberships()) if session else list(evaluation.group.members.select_related("user"))
+        adjustments = {adjustment.student_id: adjustment for adjustment in evaluation.adjustments.all()}
+        for membership in memberships:
+            student = membership.membership.user if hasattr(membership, "membership") else membership.user
+            adjustment = adjustments.get(student.pk)
+            collective_grade = evaluation.collective_grade
+            final_grade = adjustment.individual_grade if adjustment else collective_grade
+            rows.append([
+                str(campaign), str(evaluation.group), _export_user_label(student), student.email,
+                session.get_kind_display() if session else "Soutenance",
+                timezone.localtime(session.starts_at).strftime("%d/%m/%Y %H:%M") if session else "",
+                f"{collective_grade:.2f}" if collective_grade is not None else "",
+                f"{adjustment.adjustment:+.2f}" if adjustment else "0.00",
+                f"{final_grade:.2f}" if final_grade is not None else "",
+                evaluation.published_at.strftime("%d/%m/%Y %H:%M") if evaluation.published_at else "",
+            ])
+    return rows
+
+
+def _campaign_defense_export_rows(campaign):
+    sessions = DefenseSession.objects.filter(
+        group__campaign=campaign,
+    ).select_related("group", "group__campaign").prefetch_related("jury_members__user").order_by("starts_at")
+    rows = []
+    for session in sessions:
+        jury = ", ".join(_export_user_label(member.user) for member in session.jury_members.all())
+        rows.append([
+            str(campaign), str(session.group), session.get_kind_display(),
+            timezone.localtime(session.starts_at).strftime("%d/%m/%Y %H:%M"),
+            timezone.localtime(session.ends_at).strftime("%d/%m/%Y %H:%M"),
+            session.room or "Distanciel", session.get_mode_display(),
+            session.get_status_display(), jury,
+        ])
+    return rows
+
+
+@login_required(login_url="/login/")
+def pilot_exports(request):
+    campaigns = _pilot_campaign_queryset(request.user)
+    if not campaigns.exists() and not request.user.is_superuser:
+        raise PermissionDenied("Cet espace est réservé aux pilotes.")
+    selected_id = request.GET.get("campaign") or ""
+    selected_campaign = campaigns.filter(pk=selected_id).first() if selected_id else campaigns.order_by("-academic_year", "name").first()
+    context = {
+        "campaigns": campaigns.order_by("-academic_year", "name"),
+        "selected_campaign": selected_campaign,
+        "tutor_count": 0,
+        "tutor_assignment_count": 0,
+        "result_count": 0,
+        "defense_count": 0,
+    }
+    if selected_campaign:
+        context.update({
+            "tutor_count": CampaignMembership.objects.filter(campaign=selected_campaign, role=CampaignMembership.Role.TUTOR).count(),
+            "tutor_assignment_count": TopicAssignment.objects.filter(group__campaign=selected_campaign, topic__status=Topic.Status.ASSIGNED).count(),
+            "result_count": EvaluationSheet.objects.filter(group__campaign=selected_campaign, published_at__isnull=False).count(),
+            "defense_count": DefenseSession.objects.filter(group__campaign=selected_campaign).count(),
+        })
+    return render(request, "projects/pilot_exports.html", context)
+
+
+@login_required(login_url="/login/")
+def pilot_campaign_exports_xlsx(request):
+    campaigns = _pilot_campaign_queryset(request.user)
+    if not campaigns.exists() and not request.user.is_superuser:
+        raise PermissionDenied("Cet espace est réservé aux pilotes.")
+    campaign = get_object_or_404(campaigns, pk=request.GET.get("campaign"))
+    workbook = Workbook()
+
+    tutor_sheet = workbook.active
+    tutor_sheet.title = "Tuteurs"
+    _style_export_sheet(tutor_sheet, ["Campagne", "Tuteur", "E-mail", "Groupe suivi", "Sujet", "Groupes suivis", "Capacité"])
+    for row in _campaign_tutor_export_rows(campaign):
+        tutor_sheet.append(row)
+    _fit_export_sheet(tutor_sheet)
+
+    result_sheet = workbook.create_sheet("Résultats")
+    _style_export_sheet(result_sheet, ["Campagne", "Groupe", "Étudiant", "E-mail", "Type de soutenance", "Date de soutenance", "Note collective /20", "Ajustement", "Note finale /20", "Publié le"])
+    for row in _campaign_result_export_rows(campaign):
+        result_sheet.append(row)
+    _fit_export_sheet(result_sheet)
+
+    defense_sheet = workbook.create_sheet("Soutenances")
+    _style_export_sheet(defense_sheet, ["Campagne", "Groupe", "Type", "Début", "Fin", "Salle", "Mode", "Statut", "Jury"])
+    for row in _campaign_defense_export_rows(campaign):
+        defense_sheet.append(row)
+    _fit_export_sheet(defense_sheet)
+
+    output = BytesIO()
+    workbook.save(output)
+    response = HttpResponse(output.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = f'attachment; filename="syntheses-{campaign.academic_year}.xlsx"'
+    return response
 
 
 @login_required(login_url="/login/")

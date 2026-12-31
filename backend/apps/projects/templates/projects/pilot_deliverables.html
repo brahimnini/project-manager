@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
   <script src="{% static 'projects/notifications.js' %}" defer></script>
 </head>
-<body class="pilot-shell">
+<body class="pilot-shell pilot-deliverables-page">
 {% include "projects/_messages.html" %}
   {% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-deliverables" %}
   <main class="pilot-main">
@@ -27,7 +27,7 @@
     </form>
 
     <section class="panel panel-wide">
-      <div class="panel-heading"><div><p class="eyebrow">DÉPÔTS À EXAMINER</p><h2>{{ submissions|length }} livrable{{ submissions|length|pluralize }} soumis</h2></div></div>
+      <div class="panel-heading"><div><p class="eyebrow">DÉPÔTS TRANSMIS</p><h2>{{ submissions|length }} livrable{{ submissions|length|pluralize }} transmis</h2></div></div>
       {% if submissions %}
       <div class="role-list">
         {% for submission in submissions %}
@@ -35,7 +35,7 @@
           <span class="action-icon blue">□</span>
           <div>
             <strong>{{ submission.definition.title }} · {{ submission.group }}</strong>
-            <small>{{ submission.group.campaign.name }} · Version {{ submission.version }} · Déposé le {{ submission.submitted_at|date:"d/m/Y à H:i" }}</small>
+            <small>{{ submission.group.campaign.name }} · Version {{ submission.version }} · Déposé le {{ submission.submitted_at|date:"d/m/Y à H:i" }} · <span class="status {% if submission.status == "ACCEPTED" %}active{% elif submission.status == "REFUSED" %}warning{% else %}pending{% endif %}">{{ submission.get_status_display }}</span></small>
             {% if submission.comments %}<small>{{ submission.comments|truncatewords:30 }}</small>{% endif %}
           </div>
           <a class="button small secondary" href="{% url 'pilot-group-detail' submission.group.id %}">Ouvrir le dossier</a>
@@ -43,7 +43,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <p class="empty-state">Aucun livrable soumis ne nécessite actuellement votre suivi.</p>
+      <p class="empty-state">Aucun livrable transmis ne figure dans votre périmètre.</p>
       {% endif %}
     </section>
   </main>

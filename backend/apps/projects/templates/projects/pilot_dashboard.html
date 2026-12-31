@@ -97,16 +97,10 @@
             <div class="action-card-group-items">
               <a href="/pilot/defenses/">Gérer les soutenances et les jurys</a>
               <a href="/pilot/defenses/planning/">Proposer un planning</a>
-            </div>
-          </details><details class="export-menu">
-            <summary class="action-card"><span class="action-icon">↧</span><span><b>Exporter le planning</b><small>ICS, PDF ou Excel</small></span><span class="chevron">›</span></summary>
-            <div class="export-menu-items">
-              <a href="/pilot/defenses/export.ics" onclick="alert('Il faut télécharger ce nouveau fichier puis le réimporter dans Outlook. Pour éviter les doublons, supprimez auparavant l’ancien calendrier importé ou ses anciens événements.')">Planning ICS</a>
-              <a href="/pilot/defenses/export.pdf">Planning PDF</a>
-              <a href="/pilot/defenses/export.xlsx">Planning Excel</a>
+              <a href="/pilot/evaluations/">Évaluations</a>
             </div>
           </details>
-          <a class="action-card" href="/pilot/evaluations/" title="Ouvrir les évaluations"><span class="action-icon">★</span><span><b>Évaluations</b><small>Validation et publication</small></span><span class="chevron">›</span></a><a class="action-card" href="{% url 'pilot-post-defense' %}" title="Clôturer les dossiers"><span class="action-icon">✓</span><span><b>Après-soutenance</b><small>Suivi des fiches et publication des résultats</small></span><span class="chevron">›</span></a>
+          <a class="action-card" href="{% url 'pilot-exports' %}" title="Télécharger les synthèses d’une campagne"><span class="action-icon">↧</span><span><b>Exports et synthèses</b><small>Tuteurs, résultats et soutenances</small></span><span class="chevron">›</span></a><a class="action-card" href="{% url 'pilot-post-defense' %}" title="Clôturer les dossiers"><span class="action-icon">✓</span><span><b>Après-soutenance</b><small>Suivi des fiches et publication des résultats</small></span><span class="chevron">›</span></a>
         </div>
       </article>
       <article class="panel">

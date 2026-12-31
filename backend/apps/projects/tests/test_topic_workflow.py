@@ -472,7 +472,7 @@ class TopicWorkflowTests(TestCase):
         self.assertContains(response, document.title)
         self.assertContains(response, self.student.username)
         self.assertContains(response, "1 lecture")
-        self.assertContains(response, confirmation.read_at.strftime("%d/%m/%Y"))
+        self.assertContains(response, timezone.localtime(confirmation.read_at).strftime("%d/%m/%Y"))
 
     def test_notification_is_private_and_can_be_marked_read(self):
         notification = Notification.objects.create(recipient=self.student, campaign=self.campaign, title="Sujet publie", message="Votre sujet est disponible.", priority=Notification.Priority.HIGH)
@@ -737,7 +737,7 @@ class TopicWorkflowTests(TestCase):
             proposed_end=timezone.now() + timedelta(days=1, hours=1),
             agenda="Point d'avancement",
         )
-        alternative_start = (timezone.now() + timedelta(days=2)).replace(second=0, microsecond=0, tzinfo=None)
+        alternative_start = (timezone.now() + timedelta(days=2)).replace(hour=10, minute=0, second=0, microsecond=0, tzinfo=None)
         alternative_end = alternative_start + timedelta(hours=1)
         client = Client()
         client.force_login(self.tutor)

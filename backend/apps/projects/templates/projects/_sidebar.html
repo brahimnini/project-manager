@@ -30,12 +30,8 @@
   {% elif sidebar_role == "pilot" %}
     <p class="sidebar-label">Espace pilote</p>
     <nav class="side-nav" aria-label="Navigation du pilote">
+      <div class="sidebar-section-label">Pilotage de campagne</div>
       <a class="side-link{% if sidebar_active == 'pilot-dashboard' %} active{% endif %}" href="{% url 'pilot-dashboard' %}" title="Tableau de bord pilote"><span class="icon">⌂</span><span>Tableau de bord</span></a>
-      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
-      {% if is_tutor %}<a class="side-link" href="{% url 'tutor-workspace' %}" title="Espace tuteur"><span class="icon">◎</span><span>Espace tuteur</span></a>{% endif %}
-      {% if is_jury_member %}<a class="side-link" href="{% url 'jury-workspace' %}" title="Espace membre de jury"><span class="icon">▣</span><span>Espace jury</span></a>{% endif %}
-      {% if is_student %}<a class="side-link" href="{% url 'student-workspace' %}" title="Espace étudiant"><span class="icon">◎</span><span>Espace étudiant</span></a>{% endif %}
-      {% if is_assistant %}<a class="side-link" href="{% url 'assistant-workspace' %}" title="Espace assistant(e)"><span class="icon">▤</span><span>Espace assistant(e)</span></a>{% endif %}
       <a class="side-link{% if sidebar_active == 'pilot-campaigns' %} active{% endif %}" href="{% url 'pilot-campaigns' %}" title="Campagnes"><span class="icon">▦</span><span>Campagnes</span></a>
       <a class="side-link{% if sidebar_active == 'pilot-users' %} active{% endif %}" href="{% url 'pilot-memberships' %}" title="Utilisateurs et inscriptions"><span class="icon">♙</span><span>Utilisateurs et inscriptions</span></a>
       <a class="side-link{% if sidebar_active == 'pilot-groups' %} active{% endif %}" href="{% url 'pilot-group-overview' %}" title="Suivi des groupes"><span class="icon">◎</span><span>Suivi des groupes</span></a>
@@ -49,7 +45,16 @@
       <a class="side-link{% if sidebar_active == 'pilot-post-defense' %} active{% endif %}" href="{% url 'pilot-post-defense' %}" title="Après-soutenance"><span class="icon">✓</span><span>Après-soutenance</span></a>
       <a class="side-link{% if sidebar_active == 'pilot-documents' %} active{% endif %}" href="{% url 'pilot-documents' %}" title="Documents pédagogiques"><span class="icon">▤</span><span>Documents</span></a>
       <a class="side-link{% if sidebar_active == 'pilot-document-read-confirmations' %} active{% endif %}" href="{% url 'pilot-document-read-confirmations' %}" title="Suivi des lectures"><span class="icon">✓</span><span>Suivi des lectures</span></a>
+      <div class="sidebar-section-label">Mes espaces et rôles associés</div>
+      <a class="side-link" href="{% url 'personal-dashboard' %}" title="Mon espace personnel"><span class="icon">♙</span><span>Mon espace personnel</span></a>
+      {% if is_tutor %}<a class="side-link" href="{% url 'tutor-workspace' %}" title="Espace tuteur"><span class="icon">◎</span><span>Espace tuteur</span></a>{% endif %}
+      {% if is_jury_member %}<a class="side-link" href="{% url 'jury-workspace' %}" title="Espace membre de jury"><span class="icon">▣</span><span>Espace jury</span></a>{% endif %}
+      {% if is_student %}<a class="side-link" href="{% url 'student-workspace' %}" title="Espace étudiant"><span class="icon">◎</span><span>Espace étudiant</span></a>{% endif %}
+      {% if is_assistant %}<a class="side-link" href="{% url 'assistant-workspace' %}" title="Espace assistant(e)"><span class="icon">▤</span><span>Espace assistant(e)</span></a>{% endif %}
+      <div class="sidebar-section-label">Communication</div>
       <a class="side-link{% if sidebar_active == 'notifications' %} active{% endif %}" href="{% url 'notifications' %}" title="Notifications"><span class="icon">♢</span><span>Notifications{% if unread_count %} <b class="badge notification-badge" data-notification-badge>{{ unread_count }}</b>{% endif %}</span></a>
+      <div class="sidebar-section-label">Outils complémentaires</div>
+      <a class="side-link{% if sidebar_active == 'pilot-exports' %} active{% endif %}" href="{% url 'pilot-exports' %}" title="Exports et synthèses"><span class="icon">↧</span><span>Exports et synthèses</span></a>
     </nav>
   {% elif sidebar_role == "student" %}
     <p class="sidebar-label">Espace étudiant</p>

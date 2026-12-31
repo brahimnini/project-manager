@@ -26,7 +26,7 @@
           <div class="document-library-content">
             <div class="document-library-heading"><div><h3>{{ document.title }}</h3><small>{{ document.get_kind_display }} · {{ document.get_language_display }} · Version {{ document.version }}</small></div>{% if document.is_read_by_user %}<span class="status active">Déjà consulté</span>{% else %}<span class="status pending">Nouveau</span>{% endif %}</div>
             {% if document.description %}<p>{{ document.description|linebreaksbr }}</p>{% endif %}
-            <small class="document-library-meta">{% if document.campaigns.all %}Campagnes : {% for campaign in document.campaigns.all %}{{ campaign.name }}{% if not forloop.last %}, {% endif %}{% empty %}Toutes les campagnes{% endfor %}{% else %}Toutes les campagnes{% endif %} · Version publiée le {{ document.updated_at|date:"d/m/Y à H:i" }}</small>
+            <small class="document-library-meta">{% if document.campaigns.all %}Campagnes : {% for campaign in document.campaigns.all %}{{ campaign.name }}{% if not forloop.last %}, {% endif %}{% empty %}Toutes les campagnes{% endfor %}{% else %}Toutes les campagnes{% endif %} · Destinataires : {{ document.audience_roles_label }} · Version publiée le {{ document.updated_at|date:"d/m/Y à H:i" }}</small>
             <div class="document-library-actions"><a class="button small primary" href="{% url 'pedagogical-document-download' document.id %}">↧ Télécharger</a></div>
           </div>
         </article>

@@ -703,6 +703,13 @@ class EvaluationAdjustment(models.Model):
 
 
 class PedagogicalDocument(models.Model):
+    AUDIENCE_CHOICES = (
+        (CampaignMembership.Role.STUDENT, "Étudiants"),
+        (CampaignMembership.Role.TUTOR, "Tuteurs"),
+        (CampaignMembership.Role.JURY_MEMBER, "Membres du jury"),
+        (CampaignMembership.Role.ASSISTANT, "Assistants"),
+        (CampaignMembership.Role.PILOT, "Pilotes"),
+    )
     class Kind(models.TextChoices):
         GUIDE = "GUIDE", "Guide"
         PRESENTATION = "PRESENTATION", "Présentation"
@@ -716,6 +723,7 @@ class PedagogicalDocument(models.Model):
     version = models.PositiveIntegerField(default=1, verbose_name="Version")
     file = models.FileField(upload_to="pedagogical-library/%Y/%m/", verbose_name="Document")
     campaigns = models.ManyToManyField(Campaign, blank=True, related_name="pedagogical_documents", verbose_name="Campagnes concernées")
+    audience_roles = models.JSONField(default=list, blank=True, verbose_name="Rôles destinataires")
     active = models.BooleanField(default=True, verbose_name="Document actif")
     uploaded_at = models.DateTimeField(auto_now_add=True, verbose_name="Déposé le")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Mis à jour le")
@@ -727,6 +735,12 @@ class PedagogicalDocument(models.Model):
         if not self.file: raise ValidationError({"file": "Le fichier pedagogique est obligatoire."})
     def save(self, *args, **kwargs):
         self.full_clean(); return super().save(*args, **kwargs)
+    @property
+    def audience_roles_label(self):
+        if not self.audience_roles:
+            return "Tous les rôles"
+        labels = dict(CampaignMembership.Role.choices)
+        return ", ".join(labels.get(role, role) for role in self.audience_roles)
     def __str__(self): return f"{self.title} v{self.version} ({self.get_language_display()})"
 
 

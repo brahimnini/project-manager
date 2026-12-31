@@ -1,0 +1,56 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exports et synthèses | {{ platform_name }}</title>
+  <link rel="stylesheet" href="{% static 'projects/pilot.css' %}">
+</head>
+<body class="pilot-shell">
+{% include "projects/_messages.html" %}
+{% include "projects/_sidebar.html" with sidebar_role="pilot" sidebar_active="pilot-exports" %}
+<main class="pilot-main">
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">EXPORTS ET SYNTHÈSES</p>
+      <h1>Exports d’une campagne</h1>
+      <p class="muted">Téléchargez en une seule fois les informations utiles au suivi administratif et pédagogique.</p>
+    </div>
+    {% include "projects/_user_menu.html" %}
+  </header>
+  <section class="panel">
+    <div class="panel-heading"><div><p class="eyebrow">CAMPAGNE</p><h2>Choisir la campagne à exporter</h2></div></div>
+    <form method="get" class="filter-bar">
+      <label class="field"><span>Campagne</span><select name="campaign" required>
+        {% for campaign in campaigns %}<option value="{{ campaign.id }}"{% if selected_campaign and campaign.id == selected_campaign.id %} selected{% endif %}>{{ campaign }}</option>{% empty %}<option value="">Aucune campagne disponible</option>{% endfor %}
+      </select></label>
+      <button class="button primary" type="submit">Afficher la synthèse</button>
+    </form>
+  </section>
+  {% if selected_campaign %}
+  <section class="metrics-grid" aria-label="Contenu de l’export">
+    <article class="metric-card"><div class="metric-icon blue">♧</div><div><span>Tuteurs</span><strong>{{ tutor_count }}</strong><small>{{ tutor_assignment_count }} groupe(s) suivi(s)</small></div></article>
+    <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Résultats publiés</span><strong>{{ result_count }}</strong><small>Fiche(s) publiée(s)</small></div></article>
+    <article class="metric-card"><div class="metric-icon violet">◫</div><div><span>Soutenances</span><strong>{{ defense_count }}</strong><small>Créneau(x) enregistré(s)</small></div></article>
+  </section>
+  <section class="panel panel-wide">
+    <div class="panel-heading"><div><p class="eyebrow">CLASSEUR DE SYNTHÈSE</p><h2>{{ selected_campaign }}</h2></div><a class="button primary" href="{% url 'pilot-campaign-exports-xlsx' %}?campaign={{ selected_campaign.id }}">↓ Télécharger le classeur Excel</a></div>
+    <p class="muted">Le fichier comprend trois onglets : <strong>Tuteurs</strong> (groupes et sujets suivis), <strong>Résultats</strong> (notes finales par étudiant après publication) et <strong>Soutenances</strong> (planning, statut et composition des jurys).</p>
+    <div class="alert-item"><span class="action-icon blue">i</span><span><b>Export limité à votre périmètre</b><small>Un pilote ne peut exporter que les campagnes qui lui sont affectées. Les résultats non publiés ne sont pas inclus.</small></span></div>
+  </section>
+  <section class="panel panel-wide">
+    <div class="panel-heading"><div><p class="eyebrow">PLANNING DES SOUTENANCES</p><h2>Exporter le planning des soutenances</h2></div></div>
+    <p class="muted">Téléchargez le planning de la campagne sélectionnée dans le format adapté à votre usage.</p>
+    <div class="export-choice-list">
+      <a class="button secondary" href="/pilot/defenses/export.ics?campaign={{ selected_campaign.id }}" onclick="alert('Il faut télécharger ce nouveau fichier puis le réimporter dans Outlook. Pour éviter les doublons, supprimez auparavant l’ancien calendrier importé ou ses anciens événements.')">↓ Planning ICS</a>
+      <a class="button secondary" href="/pilot/defenses/export.pdf?campaign={{ selected_campaign.id }}">↓ Planning PDF</a>
+      <a class="button secondary" href="/pilot/defenses/export.xlsx?campaign={{ selected_campaign.id }}">↓ Planning Excel</a>
+    </div>
+  </section>
+  {% else %}
+  <section class="panel"><p class="empty-state">Aucune campagne n’est disponible dans votre périmètre.</p></section>
+  {% endif %}
+</main>
+</body>
+</html>
