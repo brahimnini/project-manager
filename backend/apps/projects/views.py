@@ -870,7 +870,7 @@ def _missing_required_deliverables(meeting):
 def _group_has_active_meeting(group):
     return ProjectMeeting.objects.filter(
         group=group,
-        status__in=ProjectMeeting.Status.ACTIVE_STATUSES,
+        status__in=ProjectMeeting.ACTIVE_STATUSES,
     ).exists()
 
 
